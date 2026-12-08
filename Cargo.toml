@@ -23,7 +23,7 @@ dashmap = "6"
 # Content hashes for the configuration API: a file's ETag is the sha256 of
 # its bytes, so a write can be refused when someone else changed it first.
 sha2 = "0.11"
-metrics = "0.24.6"
+metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 # Webhooks over HTTPS. rustls instead of openssl to keep the build
 # self-contained.
