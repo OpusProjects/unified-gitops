@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.4](https://github.com/OpusProjects/unified-gitops/compare/v0.5.3...v0.5.4) (2026-12-08)
+
+
+### Fixed
+
+* update serde_json 1.0.154 → 1.0.157 in lockfile ([#68](https://github.com/OpusProjects/unified-gitops/issues/68)) ([ff7bd59](https://github.com/OpusProjects/unified-gitops/commit/ff7bd59fb14d4b0ac256ce3ef8c4b68fa04c122a))
+
 ## [0.5.3](https://github.com/OpusProjects/unified-gitops/compare/v0.5.2...v0.5.3) (2026-11-25)
 
 
