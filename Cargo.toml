@@ -24,7 +24,7 @@ dashmap = "6"
 # its bytes, so a write can be refused when someone else changed it first.
 sha2 = "0.11"
 metrics = "0.24.6"
-metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 # Webhooks over HTTPS. rustls instead of openssl to keep the build
 # self-contained.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
