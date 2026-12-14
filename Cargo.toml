@@ -30,7 +30,7 @@ metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 serde = { version = "1", features = ["derive", "rc"] }   # rc: Serialize/Deserialize for Arc<T>
 serde_json = "1"
-serde-saphyr = "2"       # pure-Rust YAML (no unsafe-libyaml): reads config and desired state, writes the state copy
+serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and desired state, writes the state copy
 # Credential resolution (env vars, JSON files, Vault) and LDAP sign-in, shared
 # with unified-api: one repository, two crates, released together, so both
 # lines always name the same tag. See the auth repository's docs/development.md for
