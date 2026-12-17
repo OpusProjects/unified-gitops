@@ -70,9 +70,9 @@ impl<'a> Reader<'a> {
         let mut documents = 0;
         loop {
             match self.next()? {
-                Event::StreamStart => {}
-                Event::StreamEnd => return Ok(value),
-                Event::DocumentStart(..) => {
+                Event::StreamStart { .. } => {}
+                Event::StreamEnd { .. } => return Ok(value),
+                Event::DocumentStart { .. } => {
                     documents += 1;
                     if documents > 1 {
                         return Err("more than one YAML document is not supported".to_string());
@@ -80,7 +80,7 @@ impl<'a> Reader<'a> {
                     let event = self.next()?;
                     value = self.node(event, 0)?.0;
                 }
-                Event::DocumentEnd => {}
+                Event::DocumentEnd { .. } => {}
                 _ => return Err("unexpected YAML outside a document".to_string()),
             }
         }
@@ -92,7 +92,7 @@ impl<'a> Reader<'a> {
             return Err(format!("YAML nested more than {MAX_DEPTH} levels deep"));
         }
         let (value, size, anchor) = match event {
-            Event::Alias(id) => {
+            Event::Alias { anchor_id: id, .. } => {
                 let (value, size) = self
                     .anchors
                     .get(&id)
@@ -104,7 +104,13 @@ impl<'a> Reader<'a> {
                 }
                 return Ok((value, size));
             }
-            Event::Scalar(text, style, anchor, tag) => {
+            Event::Scalar {
+                value: text,
+                style,
+                anchor_id: anchor,
+                tag,
+                ..
+            } => {
                 if tag.as_deref().is_some_and(is_vault) {
                     return Err(
                         "an ansible-vault encrypted value (!vault): unified-gitops cannot decrypt it"
@@ -113,12 +119,14 @@ impl<'a> Reader<'a> {
                 }
                 (scalar(&text, style, tag.as_deref()), 1, anchor)
             }
-            Event::SequenceStart(_, anchor, _) => {
+            Event::SequenceStart {
+                anchor_id: anchor, ..
+            } => {
                 let mut items = Vec::new();
                 let mut size = 1;
                 loop {
                     match self.next()? {
-                        Event::SequenceEnd => break,
+                        Event::SequenceEnd { .. } => break,
                         event => {
                             let (item, n) = self.node(event, depth + 1)?;
                             items.push(item);
@@ -128,14 +136,16 @@ impl<'a> Reader<'a> {
                 }
                 (Value::Array(items), size, anchor)
             }
-            Event::MappingStart(_, anchor, _) => {
+            Event::MappingStart {
+                anchor_id: anchor, ..
+            } => {
                 let mut map = Map::new();
                 let mut size = 1;
                 loop {
                     let key = match self.next()? {
-                        Event::MappingEnd => break,
-                        Event::Scalar(text, ..) => text.into_owned(),
-                        Event::Alias(id) => match self.anchors.get(&id) {
+                        Event::MappingEnd { .. } => break,
+                        Event::Scalar { value: text, .. } => text.into_owned(),
+                        Event::Alias { anchor_id: id, .. } => match self.anchors.get(&id) {
                             Some((Value::String(s), _)) => s.clone(),
                             Some((Value::Array(_) | Value::Object(_), _)) | None => {
                                 return Err("YAML mapping keys must be scalars".to_string());
@@ -175,7 +185,7 @@ fn scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Value {
     {
         return Value::String(text.to_string());
     }
-    if style != ScalarStyle::Plain {
+    if !style.is_plain() {
         return Value::String(text.to_string());
     }
     if matches!(text, "" | "~" | "null" | "Null" | "NULL") {
