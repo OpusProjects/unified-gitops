@@ -17,7 +17,7 @@ from whose 0.34.0 code it started; the web UI is the ui repository's `apps/unifi
 
 Rust (edition 2024), axum, tokio, serde + serde_json + serde-saphyr (reads config), utoipa
 (OpenAPI), metrics + metrics-exporter-prometheus, and
-[auth](https://github.com/OpusProjects/auth)'s `secrets-rs` and `auth-rs` crates.
+[libs](https://github.com/OpusProjects/libs)'s `secrets-rs`, `auth-rs`, `web-rs` and `git-rs` crates.
 
 ## Build & run
 
@@ -112,24 +112,24 @@ parsed strictly (`deny_unknown_fields`); restart-only keys are named in `Restart
 ## Shared code with unified-api
 
 Credential resolution, LDAP sign-in, API keys and browser sessions come from
-[auth](https://github.com/OpusProjects/auth), pinned by tag in `Cargo.toml`:
+[libs](https://github.com/OpusProjects/libs), pinned by tag in `Cargo.toml`:
 `secrets-rs` (Credential, SecretsPort, env and Vault adapters, cache, `build_chain`,
 `SecretsConfig`) and `auth-rs` (DirectoryPort, LdapDirectory, `LdapConfig<R>`, the login use case
 and throttle, and its `http` module: API key registry and middleware, session store, CSRF, the form
 layer). The modules that held them re-export them under their old paths; what stays here is
 `CredentialRules` (load-time checks), the access rule type (`projects`) and its `grant_for`. Fix
-that code in the auth repository, release it, then move both services to the new tag in a `build:` PR
-(`cargo update -p secrets-rs -p auth-rs`); never patch a copy here. To try a change first,
-use an uncommitted `[patch."https://github.com/OpusProjects/auth"]` pointing at a local
-checkout. `deny.toml` allows exactly these git sources (auth, git and web).
+that code in the libs repository, release it, then move both services to the new tag in a `build:` PR
+(`cargo update -p secrets-rs -p auth-rs -p git-rs -p web-rs`); never patch a copy here. To try a change first,
+use an uncommitted `[patch."https://github.com/OpusProjects/libs"]` pointing at a local
+checkout. `deny.toml` allows exactly that one git source.
 
-Git checkouts come the same way from [git](https://github.com/OpusProjects/git)'s `git-rs` crate:
+Git checkouts come the same way from [libs](https://github.com/OpusProjects/libs)'s `git-rs` crate:
 `GitPort`, `Remote`, `Commit`, `CommitRange` and `CliGit` (clone, pull, revision, tree, commits,
 export), and `without_userinfo` / `redact_userinfo`, re-exported from `ports::git`,
 `adapters::out::git::cli` and `domain::project`. `GitProject::remote()` is what a project hands to git;
 when to pull, the per-checkout lock, webhooks and sync health stay in `application/projects.rs`.
 
-The web layer comes the same way from [web](https://github.com/OpusProjects/web)'s `web-rs` crate:
+The web layer comes the same way from [libs](https://github.com/OpusProjects/libs)'s `web-rs` crate:
 `ApiError`/`ErrorBody` (`http::error`), `audit::record`, the web UI serving (`http::ui_assets`, fixed to
 `Permissions`), the route help the browsable pages read from the OpenAPI document (`http::spec`), and the
 config API: the store (`FsConfigStore`, built with this service's loader by `fs_store`), the file rules
@@ -137,8 +137,8 @@ and every config route's logic. `http/config.rs` keeps the route functions, `Con
 `ReloadInfo` and a `ConfigHost` (what a reload does). The browsable pages and the sign-in form come
 from it too: `http::html::site()` is this service's `Site`, and `http/login.rs` keeps the route
 functions and a `SignIn` that runs the LDAP login and maps its `Grant`. The Users page (`http/users.rs`)
-stays here, its fields being this service's scopes. Move to a new release with
-`cargo update -p web-rs` in a `build:` PR.
+stays here, its fields being this service's scopes. It moves to a new release
+together with the other crates.
 
 Project pulls, process env, scheduler basics, metrics plumbing and the Users page are still the
 same code as unified-api's, copied: fix a bug in one, check the other.

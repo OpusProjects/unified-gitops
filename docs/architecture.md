@@ -25,8 +25,8 @@ middle cannot mix an old item with a new credential.
 ## Shared with unified-api
 
 unified-gitops started as a copy of unified-api 0.34.0 with the inventory removed. Credential resolution,
-LDAP sign-in, API keys and browser sessions now come from [auth](https://github.com/OpusProjects/auth), and git
-checkouts from [git](https://github.com/OpusProjects/git), pinned by tag in `Cargo.toml` and re-exported under
+LDAP sign-in, API keys, browser sessions and git checkouts now
+come from [libs](https://github.com/OpusProjects/libs), pinned by tag in `Cargo.toml` and re-exported under
 their old module paths:
 
 | Crate             | What it provides                                             | Re-exported here as |
