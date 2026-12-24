@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.5](https://github.com/OpusProjects/unified-gitops/compare/v0.5.4...v0.5.5) (2026-12-24)
+
+
+### Fixed
+
+* show the product's name, Unified GitOps, in the menu, the browser tab and the sign-in page ([#83](https://github.com/OpusProjects/unified-gitops/issues/83)) ([5e50d2b](https://github.com/OpusProjects/unified-gitops/commit/5e50d2b22a08adee6ed6679029b9111d90b23c8f))
+
 ## [0.5.4](https://github.com/OpusProjects/unified-gitops/compare/v0.5.3...v0.5.4) (2026-12-17)
 
 
