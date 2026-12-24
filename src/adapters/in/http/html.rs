@@ -11,7 +11,7 @@ use crate::adapters::r#in::http::spec;
 
 pub fn site() -> web_rs::Site {
     web_rs::Site {
-        product: "unified-gitops",
+        product: "Unified GitOps",
         spec: spec::spec(),
         session_cookie: COOKIE_NAME,
         login_cookie: "ugitops_login",

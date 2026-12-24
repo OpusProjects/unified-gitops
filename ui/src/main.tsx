@@ -20,7 +20,7 @@ import { ScriptDetailPage } from "./features/scripts/ScriptDetailPage";
 import { ScriptsPage } from "./features/scripts/ScriptsPage";
 
 startApp({
-  product: "unified-gitops",
+  product: "Unified GitOps",
   sections: [
     {
       path: "/",
