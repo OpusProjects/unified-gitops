@@ -10,6 +10,9 @@ No network, no Docker and no git remote are needed: repositories are local `file
 systems an item calls are small servers on a local port, scripts are shell, and the router is called
 as a service rather than over TCP.
 
+The web UI in `ui/` has its own tests and checks: see
+[CONTRIBUTING.md](../CONTRIBUTING.md#working-on-the-web-ui).
+
 ## What covers what
 
 | Where                                   | What it proves                                                   |

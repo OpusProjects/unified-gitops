@@ -1,12 +1,12 @@
-# Stage 1: the web UI. The ui repository is its own project with its own
-# versions; each unified-gitops release pins the one it ships (UI_REF), so an
-# image always serves the UI it was tested with.
+# Stage 1: the web UI, from ui/. The packages it installs are copied first, so
+# that layer is reused until one of them moves. Nothing here feeds the Rust
+# stages below: a change in ui/ never compiles the service again.
 FROM node:22-alpine AS ui
-ARG UI_REF=v0.8.0
-RUN apk add --no-cache git \
-    && git clone --depth 1 --branch "$UI_REF" https://github.com/OpusProjects/ui.git /ui
 WORKDIR /ui
-RUN npm ci --no-audit --no-fund && npm run build:gitops
+COPY ui/package.json ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build
 
 # Stage 2: build, in two steps so a release only compiles what changed.
 # cargo-chef reduces the manifests to a recipe (the service's own version
@@ -61,7 +61,7 @@ RUN mkdir -p /var/lib/unified-gitops && chown unified:unified /var/lib/unified-g
 
 COPY --from=builder /app/target/release/unified-gitops /usr/local/bin/unified-gitops
 # Served at "/" when the config points server.ui.assets_dir here.
-COPY --from=ui /ui/apps/unified-gitops/dist /usr/share/unified-gitops/ui
+COPY --from=ui /ui/dist /usr/share/unified-gitops/ui
 
 # No configuration is baked in: mount it at /app/config (the default
 # CONFIG_DIR, relative to this WORKDIR) or point CONFIG_DIR elsewhere.

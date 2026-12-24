@@ -5,7 +5,7 @@
 Git-triggered ops automation inside your network, written in Rust. Pulls git projects and,
 when they change, calls APIs with the files that changed (`apis`), runs scripts from a repository
 (`scripts`) and tells webhooks (`webhooks`). Sister project of [unified-api](https://github.com/OpusProjects/unified-api),
-from whose 0.34.0 code it started; the web UI is the ui repository's `apps/unified-gitops`.
+from whose 0.34.0 code it started; the web UI is in `ui/`.
 
 ## Organization
 
@@ -76,6 +76,8 @@ src/
         ├── process_env.rs      # the scrubbed environment every script starts from
         ├── git/, secrets/, directory/, config/, python.rs
 tests/                        # integration tests
+ui/                           # the web UI (React, Vite): src/, tests/ (Playwright, mocked API);
+                              #   src/api/schema.ts is generated from the OpenAPI document
 ```
 
 ## Architecture
@@ -154,7 +156,8 @@ dispatched by `release.yml` (`gh workflow run build.yaml --ref release-please--b
 is missing). Merging it is the release: the image `ghcr.io/opusprojects/unified-gitops` as `X.Y.Z`,
 `<sha>` and `latest` first, then the tag `vX.Y.Z` and the GitHub Release (created as a draft, published
 once the image is pushed, so nothing is tagged that cannot be pulled). Never bump, tag or release by
-hand; `UI_REF` in `docker/Dockerfile` moves in its own `build:` PR.
+hand. The web UI (`ui/`) has no version of its own; the release of its shared packages
+(`ui/package.json`) moves by hand in a `build:` PR (see CONTRIBUTING.md).
 
 ## Conventions
 
