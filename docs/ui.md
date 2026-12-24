@@ -5,9 +5,9 @@ and see every project's pulls, every API's and script's runs with their steps an
 them, or dry-run them, by hand), every webhook's sends, and the credentials, metrics and
 configuration behind them.
 
-The UI is [ui](https://github.com/OpusProjects/ui)'s `apps/unified-gitops`, built
-from the same components as unified-api's UI. Each unified-gitops release builds the ui
-version it was tested with into its image (`UI_REF` in `docker/Dockerfile`).
+The UI lives in this repository, in `ui/`, and is released with the service: the image holds the UI
+of the same commit. What it shares with unified-api's UI comes from the packages of
+[ui](https://github.com/OpusProjects/ui).
 
 ## Turning it on
 
@@ -37,3 +37,8 @@ configuration are admin-only and leave the menu.
 
 The session cookie is `ugitops_session`, so signing in to unified-gitops and unified-api on the same
 host (different ports) keeps two separate sessions.
+
+## Working on the UI
+
+Its code is in `ui/`, beside the API it shows. [CONTRIBUTING.md](../CONTRIBUTING.md#working-on-the-web-ui)
+says how to run it against a local service, its checks, and how to regenerate the API types.
