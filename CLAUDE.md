@@ -120,8 +120,8 @@ Credential resolution, LDAP sign-in, API keys and browser sessions come from
 and throttle, and its `http` module: API key registry and middleware, session store, CSRF, the form
 layer). The modules that held them re-export them under their old paths; what stays here is
 `CredentialRules` (load-time checks), the access rule type (`projects`) and its `grant_for`. Fix
-that code in the libs repository, release it, then move both services to the new tag in a `build:` PR
-(`cargo update -p secrets-rs -p auth-rs -p git-rs -p web-rs`); never patch a copy here. To try a change first,
+that code in the libs repository and release it: the Shared libraries workflow then opens the PR that moves
+each service to the new tag (see CONTRIBUTING.md); never patch a copy here. To try a change first,
 use an uncommitted `[patch."https://github.com/OpusProjects/libs"]` pointing at a local
 checkout. `deny.toml` allows exactly that one git source.
 
@@ -157,7 +157,7 @@ is missing). Merging it is the release: the image `ghcr.io/opusprojects/unified-
 `<sha>` and `latest` first, then the tag `vX.Y.Z` and the GitHub Release (created as a draft, published
 once the image is pushed, so nothing is tagged that cannot be pulled). Never bump, tag or release by
 hand. The web UI (`ui/`) has no version of its own; the release of its shared packages
-(`ui/package.json`) moves by hand in a `build:` PR (see CONTRIBUTING.md).
+(`ui/package.json`) moves in the PR that the Shared libraries workflow opens.
 
 ## Conventions
 
