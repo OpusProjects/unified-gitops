@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.6](https://github.com/OpusProjects/unified-gitops/compare/v0.5.5...v0.5.6) (2026-12-25)
+
+
+### Fixed
+
+* remove the items panel from the configuration page ([#85](https://github.com/OpusProjects/unified-gitops/issues/85)) ([408ac32](https://github.com/OpusProjects/unified-gitops/commit/408ac323958d5a0cde6e69bf61df55da7939510d))
+
 ## [0.5.5](https://github.com/OpusProjects/unified-gitops/compare/v0.5.4...v0.5.5) (2026-12-24)
 
 
