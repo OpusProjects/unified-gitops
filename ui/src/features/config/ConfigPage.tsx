@@ -21,13 +21,10 @@ import {
 } from "@opusprojects/console";
 import type { Schemas } from "../../api/client";
 import {
-  useApis,
   useAuth,
   useCredentials,
   useProjects,
-  useScripts,
   useSettings,
-  useWebhooks,
 } from "../../api/queries";
 import { ICONS } from "../../sections";
 
@@ -104,12 +101,7 @@ export function ConfigPage() {
               admins.
             </EmptyState>
           )}
-          {settings.data && (
-            <ServerPanels
-              settings={settings.data}
-              apiKeys={auth.data.api_keys?.length}
-            />
-          )}
+          {settings.data && <ServerPanels settings={settings.data} />}
           <SignIn auth={auth.data} />
         </>
       )}
@@ -117,13 +109,7 @@ export function ConfigPage() {
   );
 }
 
-function ServerPanels({
-  settings,
-  apiKeys,
-}: {
-  settings: Settings;
-  apiKeys?: number;
-}) {
+function ServerPanels({ settings }: { settings: Settings }) {
   const { server, projects, config_api } = settings;
   // Every Vault credential; the panel adds config.yaml's deprecated
   // settings itself.
@@ -212,8 +198,6 @@ function ServerPanels({
         </dl>
       </Panel>
 
-      <ItemsPanel apiKeys={apiKeys} />
-
       <SecretsPanel
         vaults={vaults}
         secrets={settings.secrets}
@@ -221,66 +205,6 @@ function ServerPanels({
         error={credentials.error?.message}
       />
     </>
-  );
-}
-
-// How many of each item are in force, each linking to its section: the
-// configuration at a glance, as a reload reports it.
-function ItemsPanel({ apiKeys }: { apiKeys?: number }) {
-  const count = (list?: unknown[]) => (list ? formatCount(list.length) : "…");
-  const projects = useProjects().data;
-  const apis = useApis().data;
-  const scripts = useScripts().data;
-  const webhooks = useWebhooks().data;
-  const credentials = useCredentials().data;
-  const row = (label: string, to: string, value: string, hint: string) => (
-    <Fact label={label} hint={hint}>
-      <Link className={common.link} to={to}>
-        {value}
-      </Link>
-    </Fact>
-  );
-  return (
-    <Panel title="Items">
-      <dl className={common.facts}>
-        {row(
-          "Projects",
-          "/projects",
-          count(projects),
-          "projects. The git repositories watched.",
-        )}
-        {row(
-          "APIs",
-          "/apis",
-          count(apis),
-          "apis. Items that call an API with what a commit changed.",
-        )}
-        {row(
-          "Scripts",
-          "/scripts",
-          count(scripts),
-          "scripts. Items that run a script when a commit changes what they watch.",
-        )}
-        {row(
-          "Webhooks",
-          "/webhooks",
-          count(webhooks),
-          "webhooks. Requests that tell a project's events.",
-        )}
-        {row(
-          "Credentials",
-          "/credentials",
-          count(credentials),
-          "credentials. Where secrets are read from; never their values.",
-        )}
-        <Fact
-          label="API keys"
-          hint="api_keys. The keys that may call this instance, by name and role; listed under Sign-in below."
-        >
-          {apiKeys != null ? formatCount(apiKeys) : "…"}
-        </Fact>
-      </dl>
-    </Panel>
   );
 }
 
