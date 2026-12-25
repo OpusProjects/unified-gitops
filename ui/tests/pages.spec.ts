@@ -49,6 +49,17 @@ test("the overview names what needs a person", async ({ page }) => {
   await expect(page.getByText(/API audit/)).toHaveCount(0);
 });
 
+// The Overview counts the sections; this page holds only the settings.
+test("the configuration page shows settings and keys, not a count of items", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/config");
+  for (const name of ["Server", "Storage", /^API keys/])
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Items" })).toHaveCount(0);
+});
+
 test("a token in a project's git address is never shown", async ({ page }) => {
   await mockApi(page);
   await page.goto("/projects");
