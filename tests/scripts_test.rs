@@ -8,10 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tower::ServiceExt;
 
+use http_rs::port::{HttpSenderPort, OutboundRequest, OutboundResponse, SendFuture};
 use unified_gitops::adapters::out::secrets::mock::MockSecrets;
-use unified_gitops::ports::http_sender::{
-    HttpSenderPort, OutboundRequest, OutboundResponse, SendFuture,
-};
 
 // Script items end to end: a watched repository and a scripts repository,
 // both real over file://, and scripts that write what they were given to a

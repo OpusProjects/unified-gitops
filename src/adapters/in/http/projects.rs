@@ -120,7 +120,7 @@ pub async fn list_projects(
                     let mut ids: Vec<String> = config
                         .webhooks
                         .iter()
-                        .filter(|(_, w)| &w.project == id)
+                        .filter(|(_, w)| &w.topic.project == id)
                         .map(|(wid, _)| wid.clone())
                         .collect();
                     ids.sort();

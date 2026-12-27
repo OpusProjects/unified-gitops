@@ -7,20 +7,20 @@ use dashmap::DashMap;
 use serde_json::{Map, Value, json};
 
 use crate::RuntimeConfig;
-use crate::application::http::{Call, Credentials, Engine, Payload, describe, parse_body};
-use crate::application::webhooks::{Dispatcher, Job};
+use crate::application::webhooks::Dispatcher;
 use crate::domain::api::{self, Api, Per};
-use crate::domain::http::HttpSpec;
 use crate::domain::run::{Kind, Run, RunLog, Standing, Step};
 use crate::domain::script::{Script, Stdin};
-use crate::domain::template::Scope;
 use crate::domain::trigger::On;
 use crate::domain::unix_now as now;
-use crate::domain::webhook::{Event, Webhook};
+use crate::domain::webhook::{Event, wants};
 use crate::ports::git::GitPort;
-use crate::ports::http_sender::HttpSenderPort;
 use crate::ports::process::{Execution, ProcessPort};
 use crate::ports::secrets::SecretsPort;
+use http_rs::engine::{Call, Credentials, Engine, Payload, describe, parse_body};
+use http_rs::port::HttpSenderPort;
+use http_rs::spec::HttpSpec;
+use http_rs::template::Scope;
 
 // The use case "act on a change": when a pull brings commits, the items
 // watching that project (an API to call, a script to run) whose trigger
@@ -384,7 +384,7 @@ async fn run_api(ports: &Ports, api: &Api, request: &Request) -> Run {
                 .unwrap_or_default()
         }
     };
-    let engine = &ports.dispatcher.engine;
+    let engine = ports.dispatcher.engine();
     let call = Call {
         item: &request.item,
         spec: &api.api.http,
@@ -558,7 +558,7 @@ impl Ctx<'_> {
     async fn read(&self, url: &str, scope: &Scope) -> Result<Option<Value>, Box<Step>> {
         let spec = HttpSpec {
             url: url.to_string(),
-            success_status: vec![crate::domain::http::StatusRange { from: 200, to: 299 }],
+            success_status: vec![http_rs::spec::StatusRange { from: 200, to: 299 }],
             signature: None,
             ..self.call.spec.clone()
         };
@@ -788,23 +788,14 @@ fn tell(dispatcher: &Dispatcher, config: &RuntimeConfig, run: &Run, standing: St
             .get(&run.item)
             .and_then(|s| s.description.as_deref()),
     };
-    let mut wanted: Vec<(&String, &Webhook, Event)> = Vec::new();
+    // One webhook gets the events of one run in the order of their names.
+    events.sort_by_key(|event| event.as_str());
     for event in events {
-        for (id, webhook) in &config.webhooks {
-            if webhook.wants(event, &run.project, None) {
-                wanted.push((id, webhook, event));
-            }
-        }
-    }
-    wanted.sort_by(|a, b| (a.0, a.2.as_str()).cmp(&(b.0, b.2.as_str())));
-    for (id, webhook, event) in wanted {
-        let mut m = run_message(run, event, description, config.url.as_deref());
-        m.insert("webhook".into(), json!(id));
-        dispatcher.enqueue(Job {
-            webhook_id: id.clone(),
-            webhook: webhook.clone(),
-            message: m,
-        });
+        dispatcher.tell(
+            &config.webhooks,
+            |webhook| wants(webhook, event, &run.project, None),
+            || run_message(run, event, description, config.url.as_deref()),
+        );
     }
 }
 

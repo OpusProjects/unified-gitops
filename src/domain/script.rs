@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::domain::api::{FILE_FIELDS, OnFailure, Per};
-use crate::domain::http::Retry;
-use crate::domain::template::{self, Allowed};
 use crate::domain::trigger::Trigger;
 use crate::domain::webhook::EVENT_FIELDS;
+use http_rs::spec::Retry;
+use http_rs::template::{self, Allowed};
 
 // A script item: when the watched project changes, run a file from a
 // repository, with what changed in its environment.
@@ -228,7 +228,7 @@ impl Script {
                 "timeout_seconds must be between 1 and {MAX_TIMEOUT_SECONDS}"
             ));
         }
-        errors.extend(crate::domain::http::retry_errors(&self.retry));
+        errors.extend(http_rs::spec::retry_errors(&self.retry));
         errors
             .into_iter()
             .map(|e| format!("Script '{id}': {e}"))

@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use tracing::{info, warn};
@@ -17,43 +16,7 @@ use crate::{AppState, RuntimeConfig};
 // already running. The first set is applied here; the second set is diffed
 // and reported (see RestartOnlySettings), never silently dropped.
 
-// What changed in one section of the configuration, by id.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct SectionDelta {
-    pub added: Vec<String>,
-    pub removed: Vec<String>,
-    pub changed: Vec<String>,
-}
-
-impl SectionDelta {
-    pub fn between<T: PartialEq>(old: &HashMap<String, T>, new: &HashMap<String, T>) -> Self {
-        let mut delta = Self::default();
-        for (id, value) in new {
-            match old.get(id) {
-                None => delta.added.push(id.clone()),
-                Some(previous) if previous != value => delta.changed.push(id.clone()),
-                Some(_) => {}
-            }
-        }
-        for id in old.keys() {
-            if !new.contains_key(id) {
-                delta.removed.push(id.clone());
-            }
-        }
-        delta.added.sort();
-        delta.removed.sort();
-        delta.changed.sort();
-        delta
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.removed.is_empty() && self.changed.is_empty()
-    }
-
-    pub fn total(&self) -> usize {
-        self.added.len() + self.removed.len() + self.changed.len()
-    }
-}
+pub use config_rs::SectionDelta;
 
 // What a reload did, in enough detail that a pipeline can log it and an
 // operator can tell "nothing changed" from "nothing was applied".
@@ -187,42 +150,33 @@ fn diff(
         ..ReloadReport::default()
     };
 
-    let mut applied = Vec::new();
-    for (name, delta) in [
-        ("projects", &report.projects),
-        ("credentials", &report.credentials),
-        ("webhooks", &report.webhooks),
-        ("apis", &report.apis),
-        ("scripts", &report.scripts),
-    ] {
-        if !delta.is_empty() {
-            applied.push(name.to_string());
-        }
-    }
-    if previous.secrets != next.secrets {
-        applied.push("secrets".to_string());
-    }
-    if previous.metrics_require_auth != next.metrics_require_auth {
-        applied.push("server.metrics_require_auth".to_string());
-    }
-    if previous.cors_allowed_origins != next.cors_allowed_origins {
-        applied.push("server.cors_allowed_origins".to_string());
-    }
-    if previous.max_body_bytes != next.max_body_bytes {
-        applied.push("server.max_body_bytes".to_string());
-    }
-    if previous.shutdown_grace_seconds != next.shutdown_grace_seconds {
-        applied.push("server.shutdown_grace_seconds".to_string());
-    }
-    if previous.url != next.url {
-        applied.push("server.url".to_string());
-    }
-    if previous.ldap != next.ldap {
-        applied.push("server.ui.ldap".to_string());
-    }
-    if previous.ui_home != next.ui_home {
-        applied.push("server.ui.home".to_string());
-    }
+    let mut applied = config_rs::changed_keys([
+        ("projects", !report.projects.is_empty()),
+        ("credentials", !report.credentials.is_empty()),
+        ("webhooks", !report.webhooks.is_empty()),
+        ("apis", !report.apis.is_empty()),
+        ("scripts", !report.scripts.is_empty()),
+        ("secrets", previous.secrets != next.secrets),
+        (
+            "server.metrics_require_auth",
+            previous.metrics_require_auth != next.metrics_require_auth,
+        ),
+        (
+            "server.cors_allowed_origins",
+            previous.cors_allowed_origins != next.cors_allowed_origins,
+        ),
+        (
+            "server.max_body_bytes",
+            previous.max_body_bytes != next.max_body_bytes,
+        ),
+        (
+            "server.shutdown_grace_seconds",
+            previous.shutdown_grace_seconds != next.shutdown_grace_seconds,
+        ),
+        ("server.url", previous.url != next.url),
+        ("server.ui.ldap", previous.ldap != next.ldap),
+        ("server.ui.home", previous.ui_home != next.ui_home),
+    ]);
     applied.sort();
     report.applied = applied;
 
@@ -234,27 +188,4 @@ fn diff(
     }
 
     report
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_delta_names_what_arrived_left_and_changed() {
-        let old: HashMap<String, u8> = [("a".into(), 1), ("b".into(), 2)].into_iter().collect();
-        let new: HashMap<String, u8> = [("b".into(), 9), ("c".into(), 3)].into_iter().collect();
-
-        let delta = SectionDelta::between(&old, &new);
-
-        assert_eq!(delta.added, vec!["c"]);
-        assert_eq!(delta.removed, vec!["a"]);
-        assert_eq!(delta.changed, vec!["b"]);
-        assert_eq!(delta.total(), 3);
-    }
-
-    #[test]
-    fn an_identical_map_is_an_empty_delta() {
-        let map: HashMap<String, u8> = [("a".into(), 1)].into_iter().collect();
-        assert!(SectionDelta::between(&map, &map).is_empty());
-    }
 }
