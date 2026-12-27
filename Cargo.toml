@@ -20,27 +20,25 @@ axum = "0.8"
 # request, so the SIMD engines' unsafe code buys nothing here.
 base64 = { version = "0.23", default-features = false, features = ["std"] }
 dashmap = "6"
-# Content hashes for the configuration API: a file's ETag is the sha256 of
-# its bytes, so a write can be refused when someone else changed it first.
-sha2 = "0.11"
 metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
-# Webhooks over HTTPS. rustls instead of openssl to keep the build
-# self-contained.
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 serde = { version = "1", features = ["derive", "rc"] }   # rc: Serialize/Deserialize for Arc<T>
 serde_json = "1"
 serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and desired state, writes the state copy
 # What this service shares with unified-api, from one repository whose crates are
 # released together, so every line always names the same tag: credential
 # resolution (env vars, JSON files, Vault), LDAP sign-in with API keys and
-# sessions, git checkouts, and the web layer (the error shape, audit events,
-# the web UI, route help from the OpenAPI document). See its
-# docs/development.md for building against a local checkout.
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.4.0" }
+# sessions, git checkouts, the web layer (the error shape, audit events,
+# the web UI, route help from the OpenAPI document), the configuration folder
+# with its API, the HTTP requests written in YAML, and the queue of the
+# webhooks. See its docs/development.md for building against a local checkout.
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 tokio = { version = "1", features = ["full"] }
 # Query strings and form bodies, encoded as a browser would. Already in the
 # tree through reqwest.

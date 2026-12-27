@@ -1,106 +1,88 @@
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
+use webhooks_rs::{Message, Topic};
 
-use crate::domain::http::{self, HttpSpec, Retry, Wait};
-use crate::domain::template::{self, Allowed};
 use crate::domain::trigger::PathFilter;
 
-// A webhook: which events of which project, and the HTTP request that tells
-// them. Generic: any receiver that takes an HTTP request, shaped by
-// `webhook.body` into whatever that receiver expects.
-//
-//   webhooks:
-//     - name: notify
-//       project: infra
-//       events: [commit_pulled, pull_failed]
-//       trigger: {paths: [vcenter/**]}
-//       credential: cred-hook
-//       webhook:
-//         url: https://hooks.example.com/x
-//         body: {text: "$event.project: $event.event"}
+pub use webhooks_rs::ContentType;
+pub type Webhook = webhooks_rs::Webhook<Checkout>;
+
+// Which project's events a webhook tells, and for a commit which files.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Webhook {
-    #[serde(default)]
-    pub description: Option<String>,
-    // Off: kept in the configuration, never sent.
-    #[serde(default = "yes")]
-    pub enabled: bool,
+pub struct Checkout {
     // The watched project whose events it tells.
     pub project: String,
-    // Free-form, for finding items in the UI and the API.
-    #[serde(default)]
-    pub labels: BTreeMap<String, String>,
-    pub events: Vec<Event>,
     // For commit_pulled: only commits touching these files are told.
     #[serde(default)]
     pub trigger: PathFilter,
-    // Read per send: `auth` and `signature` say which fields go where.
-    #[serde(default)]
-    pub credential: Option<String>,
-    #[serde(default = "default_timeout_seconds")]
-    pub timeout_seconds: u64,
-    #[serde(default)]
-    pub retry: Retry,
-    pub webhook: WebhookRequest,
 }
 
-// The request: the shared HTTP settings plus what a webhook sends.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WebhookRequest {
-    pub http: HttpSpec,
-    pub content_type: ContentType,
-    // A template over $event; left out, the event message as it is.
-    pub body: Option<Value>,
-    pub wait: Option<Wait>,
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct About {
+    // The project it was about.
+    pub project: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct WebhookOwn {
-    #[serde(default)]
-    content_type: ContentType,
-    #[serde(default)]
-    body: Option<Value>,
-    #[serde(default)]
-    wait: Option<Wait>,
+#[derive(Serialize, ToSchema)]
+pub struct Shown {
+    /// The watched project whose events it tells
+    pub project: String,
+    /// For commit_pulled: the files a commit must touch to be told; empty
+    /// for every commit
+    pub paths: Vec<String>,
+    pub ignore_paths: Vec<String>,
 }
 
-impl<'de> Deserialize<'de> for WebhookRequest {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (http, own): (HttpSpec, WebhookOwn) = http::split(deserializer)?;
-        Ok(Self {
-            http,
-            content_type: own.content_type,
-            body: own.body,
-            wait: own.wait,
-        })
+impl Topic for Checkout {
+    type Event = Event;
+    type About = About;
+    type Shown = Shown;
+    const FIELDS: &'static [&'static str] = &["project", "trigger"];
+    const EVENT_FIELDS: &'static [&'static str] = &EVENT_FIELDS;
+
+    fn errors(&self, events: &[Event]) -> Vec<String> {
+        let mut errors = Vec::new();
+        if !self.trigger.is_everything() && !events.contains(&Event::CommitPulled) {
+            errors.push(
+                "trigger filters the files of a commit: it needs the commit_pulled event"
+                    .to_string(),
+            );
+        }
+        errors.extend(self.trigger.errors("trigger"));
+        errors
     }
-}
 
-// How the body is written. json: as JSON. form: a mapping, URL-encoded
-// (application/x-www-form-urlencoded), nested values as JSON. text: the
-// body's text as it is (text/plain).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ContentType {
-    #[default]
-    Json,
-    Form,
-    Text,
-}
-
-impl ContentType {
-    pub fn mime(self) -> &'static str {
-        match self {
-            ContentType::Json => "application/json",
-            ContentType::Form => "application/x-www-form-urlencoded",
-            ContentType::Text => "text/plain; charset=utf-8",
+    fn about(message: &Message) -> About {
+        let project = message.get("project").and_then(Value::as_str);
+        About {
+            project: project.map(str::to_string),
         }
     }
+
+    fn shown(&self) -> Shown {
+        Shown {
+            project: self.project.clone(),
+            paths: self.trigger.paths.clone(),
+            ignore_paths: self.trigger.ignore_paths.clone(),
+        }
+    }
+}
+
+// Whether a webhook tells `event` of `project`. A commit is told only when it
+// touched a file the trigger selects; `files` None (git could not list them)
+// is told, rather than silently dropped.
+pub fn wants(webhook: &Webhook, event: Event, project: &str, files: Option<&[String]>) -> bool {
+    let Checkout {
+        project: watched,
+        trigger,
+    } = &webhook.topic;
+    webhook.tells(event)
+        && watched == project
+        && (event != Event::CommitPulled
+            || trigger.is_everything()
+            || files.is_none_or(|f| !trigger.select(f).is_empty()))
 }
 
 // What happened to a project's checkout (one pull produces at most one), or
@@ -142,14 +124,6 @@ impl Event {
     }
 }
 
-fn yes() -> bool {
-    true
-}
-
-fn default_timeout_seconds() -> u64 {
-    30
-}
-
 // The fields of an event message, which `$event.<field>` may name: every
 // event has the envelope, and each adds its own (null where it has none).
 // Checked at load, so a typo fails the push, not a send.
@@ -177,92 +151,6 @@ pub const EVENT_FIELDS: [&str; 22] = [
     "steps",
     "duration_ms",
 ];
-
-const EVENT_CONTEXT: Allowed<'static> = Allowed {
-    roots: &["event"],
-    fields: &[("event", &EVENT_FIELDS)],
-};
-
-impl Webhook {
-    // Everything wrong with this item on its own; the project and the
-    // credentials it names are checked by the loader, which knows them.
-    pub fn errors(&self, id: &str) -> Vec<String> {
-        let mut errors = Vec::new();
-        if self.events.is_empty() {
-            errors.push("needs at least one event".to_string());
-        }
-        if !self.trigger.is_everything() && !self.events.contains(&Event::CommitPulled) {
-            errors.push(
-                "trigger filters the files of a commit: it needs the commit_pulled event"
-                    .to_string(),
-            );
-        }
-        errors.extend(self.trigger.errors("trigger"));
-        let request = &self.webhook;
-        errors.extend(request.http.errors(
-            "webhook",
-            self.credential.is_some(),
-            &http::Contexts {
-                request: EVENT_CONTEXT,
-            },
-        ));
-        if let Some(body) = &request.body {
-            errors.extend(template::errors("webhook.body", body, &EVENT_CONTEXT));
-            match (request.content_type, body) {
-                (ContentType::Form, Value::Object(_)) => {}
-                (ContentType::Form, _) => errors.push(
-                    "webhook.body must be a mapping with content_type form: its keys are the \
-                     form's fields"
-                        .to_string(),
-                ),
-                (ContentType::Text, Value::String(_)) => {}
-                (ContentType::Text, _) => {
-                    errors.push("webhook.body must be text with content_type text".to_string())
-                }
-                (ContentType::Json, _) => {}
-            }
-        }
-        if request.http.method_or("POST") == "GET" && request.body.is_some() {
-            errors.push("webhook.body is set but webhook.method GET sends none".to_string());
-        }
-        if let Some(wait) = &request.wait {
-            errors.extend(wait.errors("webhook", &EVENT_FIELDS));
-        }
-        errors.extend(http::timeout_errors(self.timeout_seconds));
-        errors.extend(http::retry_errors(&self.retry));
-        errors
-            .into_iter()
-            .map(|e| format!("Webhook '{id}': {e}"))
-            .collect()
-    }
-
-    // Every credential it reads: its own, the signature's, the TLS client
-    // certificate's.
-    pub fn credentials(&self) -> Vec<&String> {
-        self.credential
-            .iter()
-            .chain(self.webhook.http.extra_credentials())
-            .collect()
-    }
-
-    // Whether this webhook tells `event` of `project`. A commit is told only
-    // when it touched a file the trigger selects; `files` None (git could not
-    // list them) is told, rather than silently dropped.
-    pub fn wants(&self, event: Event, project: &str, files: Option<&[String]>) -> bool {
-        self.enabled
-            && self.project == project
-            && self.events.contains(&event)
-            && (event != Event::CommitPulled
-                || self.trigger.is_everything()
-                || files.is_none_or(|f| !self.trigger.select(f).is_empty()))
-    }
-
-    // Where it sends, without anything a URL can carry that is secret: a
-    // chat webhook's path or query is often the credential itself.
-    pub fn destination(&self) -> String {
-        http::origin(&self.webhook.http.url)
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -336,16 +224,26 @@ mod tests {
         ));
         let touched =
             |files: &[&str]| -> Vec<String> { files.iter().map(|f| f.to_string()).collect() };
-        assert!(n.wants(Event::CommitPulled, "p", Some(&touched(&["users/a.json"]))));
-        assert!(!n.wants(Event::CommitPulled, "p", Some(&touched(&["roles/r.json"]))));
-        assert!(n.wants(Event::CommitPulled, "p", None));
-        assert!(!n.wants(Event::CommitPulled, "q", None));
-        assert!(n.wants(Event::PullFailed, "p", None));
-        assert!(!n.wants(Event::PullRecovered, "p", None));
+        assert!(wants(
+            &n,
+            Event::CommitPulled,
+            "p",
+            Some(&touched(&["users/a.json"]))
+        ));
+        assert!(!wants(
+            &n,
+            Event::CommitPulled,
+            "p",
+            Some(&touched(&["roles/r.json"]))
+        ));
+        assert!(wants(&n, Event::CommitPulled, "p", None));
+        assert!(!wants(&n, Event::CommitPulled, "q", None));
+        assert!(wants(&n, Event::PullFailed, "p", None));
+        assert!(!wants(&n, Event::PullRecovered, "p", None));
         let off = parse(&format!(
             "{BASE}enabled: false\nwebhook:\n  url: https://x\n"
         ));
-        assert!(!off.wants(Event::PullFailed, "p", None));
+        assert!(!wants(&off, Event::PullFailed, "p", None));
         let no_commits = parse(
             "project: p\nevents: [pull_failed]\ntrigger: {paths: [a]}\nwebhook:\n  url: https://x\n",
         );

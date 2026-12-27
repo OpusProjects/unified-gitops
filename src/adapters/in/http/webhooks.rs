@@ -1,65 +1,21 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
-use serde::Serialize;
 use std::sync::Arc;
-use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::adapters::r#in::http::auth::AuthContext;
 use crate::adapters::r#in::http::error::{ApiError, ErrorBody};
-use crate::application::webhooks::{self, Delivery, Job};
-use crate::domain::webhook::Event;
+use crate::application::webhooks::{self, Delivery};
+use crate::domain::webhook::{About, Event, Shown, Webhook};
 
 // Webhooks: which events go where, and how the last send went.
 // Admin-only, like credentials: a webhook can name any project, and its
 // destination says where this instance reaches out to.
 
-#[derive(Serialize, ToSchema)]
-pub struct WebhookSummary {
-    /// The item's identity, as in the configuration
-    pub name: String,
-    pub description: Option<String>,
-    pub enabled: bool,
-    /// The watched project whose events it tells
-    pub project: String,
-    pub labels: std::collections::BTreeMap<String, String>,
-    pub events: Vec<Event>,
-    /// For commit_pulled: the files a commit must touch to be told; empty
-    /// for every commit
-    pub paths: Vec<String>,
-    pub ignore_paths: Vec<String>,
-    /// Where it sends: scheme and host only, never a path or query, which
-    /// can carry a receiver's secret
-    pub destination: String,
-    /// Every credential it reads: its own, a signature's, a client
-    /// certificate's
-    pub credentials: Vec<String>,
-    /// How long one attempt may take, and how many attempts a send makes
-    pub timeout_seconds: u64,
-    pub attempts: u32,
-    pub request: RequestInfo,
-    /// The last send since this process started, if any
-    pub last: Option<Delivery>,
-}
-
-// How it sends, without a value that could be secret: header names, never
-// their values.
-#[derive(Serialize, ToSchema)]
-pub struct RequestInfo {
-    pub method: String,
-    /// none, bearer, basic, header, query, oauth2 or login
-    pub auth: String,
-    pub headers: Vec<String>,
-    pub query: Vec<String>,
-    pub content_type: crate::domain::webhook::ContentType,
-    /// true: a body template; false: the event message as it is
-    pub templated: bool,
-    pub signature_header: Option<String>,
-    /// Whether it follows what it started until a condition holds
-    pub waits: bool,
-    pub rate_limit: Option<String>,
-}
+pub use webhooks_rs::RequestInfo;
+pub type WebhookSummary = webhooks_rs::WebhookSummary<Event, Shown, About>;
+pub type WebhookDetail = webhooks_rs::WebhookDetail<Event, Shown, About>;
 
 #[utoipa::path(
     get,
@@ -88,51 +44,10 @@ pub async fn list_webhooks(
 }
 
 // One webhook as the list shows it.
-fn info(state: &AppState, id: &str, n: &crate::domain::webhook::Webhook) -> WebhookSummary {
-    let http = &n.webhook.http;
-    let auth = match &http.auth {
-        Some(auth) => auth.name(),
-        // Left out: a bearer token when there is a credential.
-        None if n.credential.is_some() => "bearer",
-        None => "none",
-    };
-    WebhookSummary {
-        name: id.to_string(),
-        description: n.description.clone(),
-        enabled: n.enabled,
-        project: n.project.clone(),
-        labels: n.labels.clone(),
-        events: n.events.clone(),
-        paths: n.trigger.paths.clone(),
-        ignore_paths: n.trigger.ignore_paths.clone(),
-        destination: n.destination(),
-        credentials: n.credentials().into_iter().cloned().collect(),
-        timeout_seconds: n.timeout_seconds,
-        attempts: n.retry.attempts,
-        request: RequestInfo {
-            method: http.method_or("POST").to_string(),
-            auth: auth.to_string(),
-            headers: http.headers.keys().cloned().collect(),
-            query: http.query.keys().cloned().collect(),
-            content_type: n.webhook.content_type,
-            templated: n.webhook.body.is_some(),
-            signature_header: http.signature.as_ref().map(|s| s.header.clone()),
-            waits: n.webhook.wait.is_some(),
-            rate_limit: http
-                .rate_limit
-                .map(|r| format!("{} per {}s", r.requests, r.per_seconds)),
-        },
-        last: state.dispatcher.log.last(id),
-    }
-}
-
-#[derive(Serialize, ToSchema)]
-pub struct WebhookDetail {
-    #[serde(flatten)]
-    pub summary: WebhookSummary,
-    /// Its sends since this process started, newest first, at most 50.
-    /// Retries of one message count as one send
-    pub history: Vec<Delivery>,
+fn info(state: &AppState, id: &str, n: &Webhook) -> WebhookSummary {
+    // Left out, `auth` is a bearer token when there is a credential.
+    let has_token = n.credential.is_some();
+    n.summary(id, has_token, state.dispatcher.log().last(id))
 }
 
 #[utoipa::path(
@@ -162,7 +77,7 @@ pub async fn get_webhook(
     };
     Ok(Json(WebhookDetail {
         summary: info(&state, &id, n),
-        history: state.dispatcher.log.history(&id),
+        history: state.dispatcher.log().history(&id),
     }))
 }
 
@@ -192,21 +107,11 @@ pub async fn test_webhook(
             "webhook '{id}' is not configured"
         )));
     };
-    let mut message = webhooks::test_message(webhook, config.url.as_deref());
-    message.insert("webhook".into(), serde_json::json!(id));
-    let delivery = webhooks::deliver(
-        &*state.secrets,
-        &*state.http,
-        &state.dispatcher.engine,
-        &state.dispatcher.log,
-        Job {
-            webhook_id: id.clone(),
-            webhook: webhook.clone(),
-            message,
-        },
-        webhooks::Mode::Test,
-    )
-    .await;
+    let job = webhooks::test_job(&id, webhook, config.url.as_deref());
+    let delivery = state
+        .dispatcher
+        .send_once(&*state.secrets, &*state.http, job)
+        .await;
     crate::adapters::r#in::http::audit::record(
         &auth,
         &headers,

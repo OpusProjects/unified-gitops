@@ -3,7 +3,6 @@
 pub mod config;
 pub mod directory;
 pub mod git;
-pub mod http_client;
 pub mod process;
 // Not a port implementation: the scrubbed-environment Command builder.
 pub(crate) mod process_env;

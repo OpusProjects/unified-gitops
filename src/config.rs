@@ -1,6 +1,5 @@
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use crate::domain::api::Api;
@@ -11,8 +10,9 @@ use crate::domain::script::Script;
 use crate::domain::webhook::Webhook;
 
 // Which files make up a configuration directory, and the rule an item name or
-// a path segment must meet: web-rs's, the same rule the config API applies.
-pub use web_rs::config::{REQUIRED_CONFIG_FILE, config_files, is_config_path, is_safe_id};
+// a path segment must meet: config-rs's, the same rule the config API applies.
+use config_rs::{Items, read_config_yaml};
+pub use config_rs::{REQUIRED_CONFIG_FILE, config_files, is_config_path, is_safe_id};
 
 pub struct AppConfig {
     pub server: ServerConfig,
@@ -117,15 +117,7 @@ fn default_projects_dir() -> String {
     "projects".to_string()
 }
 
-// Writing this directory over the API — config.yaml, `config_api:` section
-// (optional). OFF by default: turning it on means an admin key can rewrite
-// every file the loader reads, api_keys.yaml included.
-#[derive(Deserialize, Default, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct ConfigApiConfig {
-    #[serde(default)]
-    pub enabled: bool,
-}
+pub use config_rs::ConfigApiConfig;
 
 // The configuration directory is laid out the way AWX config as code is:
 // config.yaml at the root holds the server settings, and every other *.yaml /
@@ -257,29 +249,24 @@ impl RestartOnlySettings {
     // The config.yaml keys that differ, named as they are written in the file
     // so the answer can be pasted into a search.
     pub fn changed_keys(&self, other: &Self) -> Vec<String> {
-        let mut keys = Vec::new();
-        let mut check = |differs: bool, key: &str| {
-            if differs {
-                keys.push(key.to_string());
-            }
-        };
-        check(self.host != other.host, "server.host");
-        check(self.port != other.port, "server.port");
-        check(self.projects_dir != other.projects_dir, "projects.dir");
-        check(
-            self.config_api_enabled != other.config_api_enabled,
-            "config_api.enabled",
-        );
-        check(self.ui_enabled != other.ui_enabled, "server.ui.enabled");
-        check(
-            self.session_ttl_seconds != other.session_ttl_seconds,
-            "server.ui.session_ttl_seconds",
-        );
-        check(
-            self.ui_assets_dir != other.ui_assets_dir,
-            "server.ui.assets_dir",
-        );
-        keys
+        config_rs::changed_keys([
+            ("server.host", self.host != other.host),
+            ("server.port", self.port != other.port),
+            ("projects.dir", self.projects_dir != other.projects_dir),
+            (
+                "config_api.enabled",
+                self.config_api_enabled != other.config_api_enabled,
+            ),
+            ("server.ui.enabled", self.ui_enabled != other.ui_enabled),
+            (
+                "server.ui.session_ttl_seconds",
+                self.session_ttl_seconds != other.session_ttl_seconds,
+            ),
+            (
+                "server.ui.assets_dir",
+                self.ui_assets_dir != other.ui_assets_dir,
+            ),
+        ])
     }
 }
 
@@ -300,12 +287,7 @@ impl AppConfig {
     // Fails with every problem at once (see validate_errors), so one
     // --check-config run — or one rejected API write — reports the whole list.
     pub fn validate(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let errors = self.validate_errors();
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(ConfigErrors::new(errors).into())
-        }
+        Ok(ConfigErrors::check(self.validate_errors())?)
     }
 
     pub fn validate_errors(&self) -> Vec<String> {
@@ -373,10 +355,10 @@ impl AppConfig {
         // credentials they send with.
         for (id, webhook) in &self.webhooks {
             errors.extend(webhook.errors(id));
-            if !self.projects.contains_key(&webhook.project) {
+            if !self.projects.contains_key(&webhook.topic.project) {
                 errors.push(format!(
                     "Webhook '{id}' references unknown project '{}'",
-                    webhook.project
+                    webhook.topic.project
                 ));
             }
             for cred in webhook.credentials() {
@@ -625,9 +607,9 @@ impl AppConfig {
 //
 // Loading fails in two shapes — a file that does not parse (one error) and a
 // directory that parses but does not hang together (one per broken
-// reference). ConfigErrors holds either as a list; it is web-rs's, since the
+// reference). ConfigErrors holds either as a list; it is config-rs's, since the
 // config API reports the same list.
-pub use web_rs::config::ConfigErrors;
+pub use config_rs::ConfigErrors;
 
 pub fn load_config(config_dir: &str) -> Result<AppConfig, Box<dyn std::error::Error>> {
     Ok(load_config_detailed(Path::new(config_dir))?)
@@ -637,47 +619,16 @@ pub fn load_config(config_dir: &str) -> Result<AppConfig, Box<dyn std::error::Er
 // wrapper over it that main and the tests already use.
 pub fn load_config_detailed(dir: &Path) -> Result<AppConfig, ConfigErrors> {
     // config.yaml is mandatory — without server config we cannot start
-    let server_file: ServerFile = load_yaml_file(&dir.join(REQUIRED_CONFIG_FILE))
-        .map_err(|e| ConfigErrors::single(format!("{REQUIRED_CONFIG_FILE}: {e}")))?;
+    let server_file: ServerFile = read_config_yaml(dir)?;
 
-    // Every other file holds items. All of them are read before anything is
-    // reported, so a push with three typos in three files names all three.
-    let mut errors = Vec::new();
-    let mut entries: HashMap<&str, Vec<Entry>> = HashMap::new();
-    let files = config_files(dir).map_err(ConfigErrors::single)?;
-    for file in files.iter().filter(|f| *f != REQUIRED_CONFIG_FILE) {
-        if !is_config_path(file) {
-            errors.push(format!(
-                "{file}: rename it — configuration paths may only use letters, digits, \
-                 '-', '_' and '.', in segments that do not start with a dot"
-            ));
-            continue;
-        }
-        match fs::read_to_string(dir.join(file)) {
-            Ok(text) => read_items(file, &text, &mut entries, &mut errors),
-            Err(e) => errors.push(format!("{file}: {e}")),
-        }
-    }
-    let mut section = |name: &str| entries.remove(name).unwrap_or_default();
-    let (c, pr, ak, nt, ap, sc) = (
-        section("credentials"),
-        section("projects"),
-        section("api_keys"),
-        section("webhooks"),
-        section("apis"),
-        section("scripts"),
-    );
-    let credentials = take("credential", c, &mut errors);
-    let projects = take("project", pr, &mut errors);
-    let api_keys = take("API key", ak, &mut errors);
-    let webhooks = take("webhook", nt, &mut errors);
-    let apis = take("API", ap, &mut errors);
-    let scripts = take("script", sc, &mut errors);
-    if !errors.is_empty() {
-        // Cross-references are only worth checking once every item parsed:
-        // otherwise one typo'd credential also reports every project using it.
-        return Err(ConfigErrors::new(errors));
-    }
+    let mut items = Items::read(dir, &SECTIONS, env!("CARGO_PKG_NAME"))?;
+    let credentials = items.take("credentials", "credential");
+    let projects = items.take("projects", "project");
+    let api_keys = items.take("api_keys", "API key");
+    let webhooks = items.take("webhooks", "webhook");
+    let apis = items.take("apis", "API");
+    let scripts = items.take("scripts", "script");
+    items.finish()?;
 
     let config = AppConfig {
         server: server_file.server,
@@ -692,129 +643,8 @@ pub fn load_config_detailed(dir: &Path) -> Result<AppConfig, ConfigErrors> {
         scripts,
     };
 
-    let errors = config.validate_errors();
-    if errors.is_empty() {
-        Ok(config)
-    } else {
-        Err(ConfigErrors::new(errors))
-    }
-}
-
-// One item as found: which file, its name, and the rest of its keys.
-struct Entry {
-    file: String,
-    name: String,
-    body: serde_json::Map<String, serde_json::Value>,
-}
-
-// Reads one item file into `entries`, by section. YAML is read with the
-// core-schema reader desired state uses (domain::yaml), so `0644` stays a
-// string here too, and an error names a position, never the text — a
-// configuration file can hold a secret, and the error goes to the log.
-fn read_items(
-    file: &str,
-    text: &str,
-    entries: &mut HashMap<&'static str, Vec<Entry>>,
-    errors: &mut Vec<String>,
-) {
-    use serde_json::Value;
-    let top = match crate::domain::yaml::to_json(text) {
-        Ok(Value::Object(top)) => top,
-        // An empty file is a file with nothing in it yet, not an error.
-        Ok(Value::Null) => return,
-        Ok(_) => {
-            errors.push(format!(
-                "{file}: expected a mapping with one of: {}",
-                SECTIONS.join(", ")
-            ));
-            return;
-        }
-        Err(e) => {
-            errors.push(format!("{file}: {e}"));
-            return;
-        }
-    };
-    for (key, value) in top {
-        let Some(section) = SECTIONS.iter().find(|s| **s == key) else {
-            errors.push(format!(
-                "{file}: unknown key '{key}' (expected one of: {})",
-                SECTIONS.join(", ")
-            ));
-            continue;
-        };
-        let items = match value {
-            Value::Array(items) => items,
-            Value::Null => continue,
-            _ => {
-                errors.push(format!("{file}: '{key}' must be a list of items"));
-                continue;
-            }
-        };
-        for (i, item) in items.into_iter().enumerate() {
-            let Value::Object(mut body) = item else {
-                errors.push(format!("{file}: {key} item {} is not a mapping", i + 1));
-                continue;
-            };
-            let name = match body.remove("name") {
-                Some(Value::String(name)) if !name.trim().is_empty() => name,
-                _ => {
-                    errors.push(format!(
-                        "{file}: {key} item {} needs a 'name', its identity",
-                        i + 1
-                    ));
-                    continue;
-                }
-            };
-            entries.entry(section).or_default().push(Entry {
-                file: file.to_string(),
-                name,
-                body,
-            });
-        }
-    }
-}
-
-// One section's items, typed. A name defined twice is an error naming both
-// files: which one wins would otherwise depend on the order files are read.
-fn take<T: serde::de::DeserializeOwned>(
-    label: &str,
-    entries: Vec<Entry>,
-    errors: &mut Vec<String>,
-) -> HashMap<String, T> {
-    let mut out = HashMap::new();
-    let mut seen: HashMap<String, String> = HashMap::new();
-    for entry in entries {
-        if let Some(first) = seen.get(&entry.name) {
-            errors.push(format!(
-                "{}: {label} '{}' is already defined in {first}",
-                entry.file, entry.name
-            ));
-            continue;
-        }
-        seen.insert(entry.name.clone(), entry.file.clone());
-        match serde_json::from_value::<T>(serde_json::Value::Object(entry.body)) {
-            Ok(item) => {
-                out.insert(entry.name, item);
-            }
-            Err(e) => errors.push(format!("{}: {label} '{}': {e}", entry.file, entry.name)),
-        }
-    }
-    out
-}
-
-// Reads and parses a YAML file — fails if it does not exist
-fn load_yaml_file<T: serde::de::DeserializeOwned>(
-    path: &Path,
-) -> Result<T, Box<dyn std::error::Error>> {
-    let contents = fs::read_to_string(path)?;
-    // No source snippet in errors: a config file can hold a secret, and the
-    // error goes to the log. Only `true`/`false` are booleans, as in 0.31.
-    let options = serde_saphyr::options! {
-        with_snippet: false,
-        strict_booleans: true,
-    };
-    let parsed = serde_saphyr::from_str_with_options(&contents, options)?;
-    Ok(parsed)
+    ConfigErrors::check(config.validate_errors())?;
+    Ok(config)
 }
 
 #[cfg(test)]
@@ -876,7 +706,7 @@ mod tests {
         ]);
         let cfg = load_config(dir.path().to_str().unwrap()).expect("loads");
         let n = &cfg.webhooks["ntf-drift"];
-        assert_eq!(n.project, "prj-state");
+        assert_eq!(n.topic.project, "prj-state");
         assert_eq!(n.credential.as_deref(), Some("cred-key"));
     }
 

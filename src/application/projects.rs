@@ -110,7 +110,7 @@ pub async fn sync_project(
     // webhook telling them or an item acting on the files they touched.
     let list_commits = announce.is_some_and(|a| {
         a.config.webhooks.values().any(|w| {
-            w.enabled && w.project == project_id && w.events.contains(&Event::CommitPulled)
+            w.enabled && w.topic.project == project_id && w.events.contains(&Event::CommitPulled)
         }) || a
             .config
             .apis

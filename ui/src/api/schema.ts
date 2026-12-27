@@ -568,6 +568,8 @@ export interface components {
       webhooks: string[];
     };
     Delivery: {
+      project?: string | null;
+    } & {
       /** Format: int64 */
       at: number;
       /** Format: int32 */
@@ -575,7 +577,19 @@ export interface components {
       error?: string | null;
       event: string;
       ok: boolean;
+      /** Format: int32 */
+      status?: number | null;
+    };
+    Delivery_About: {
       project?: string | null;
+    } & {
+      /** Format: int64 */
+      at: number;
+      /** Format: int32 */
+      attempts: number;
+      error?: string | null;
+      event: string;
+      ok: boolean;
       /** Format: int32 */
       status?: number | null;
     };
@@ -981,14 +995,23 @@ export interface components {
       /** @description The environment variable the token is read from, for token auth */
       token_env?: string | null;
     };
-    WebhookDetail: components["schemas"]["WebhookSummary"] & {
+    WebhookDetail: components["schemas"]["WebhookSummary_Event_Shown_About"] & {
       /**
        * @description Its sends since this process started, newest first, at most 50.
        *     Retries of one message count as one send
        */
-      history: components["schemas"]["Delivery"][];
+      history: components["schemas"]["Delivery_About"][];
     };
     WebhookSummary: {
+      ignore_paths: string[];
+      /**
+       * @description For commit_pulled: the files a commit must touch to be told; empty
+       *     for every commit
+       */
+      paths: string[];
+      /** @description The watched project whose events it tells */
+      project: string;
+    } & {
       /** Format: int32 */
       attempts: number;
       /**
@@ -1004,13 +1027,21 @@ export interface components {
       destination: string;
       enabled: boolean;
       events: components["schemas"]["Event"][];
-      ignore_paths: string[];
       labels: {
         [key: string]: string;
       };
-      last?: components["schemas"]["Delivery"] | null;
+      last?: components["schemas"]["Delivery_About"] | null;
       /** @description The item's identity, as in the configuration */
       name: string;
+      request: components["schemas"]["RequestInfo"];
+      /**
+       * Format: int64
+       * @description How long one attempt may take, and how many attempts a send makes
+       */
+      timeout_seconds: number;
+    };
+    WebhookSummary_Event_Shown_About: {
+      ignore_paths: string[];
       /**
        * @description For commit_pulled: the files a commit must touch to be told; empty
        *     for every commit
@@ -1018,6 +1049,38 @@ export interface components {
       paths: string[];
       /** @description The watched project whose events it tells */
       project: string;
+    } & {
+      /** Format: int32 */
+      attempts: number;
+      /**
+       * @description Every credential it reads: its own, a signature's, a client
+       *     certificate's
+       */
+      credentials: string[];
+      description?: string | null;
+      /**
+       * @description Where it sends: scheme and host only, never a path or query, which
+       *     can carry a receiver's secret
+       */
+      destination: string;
+      enabled: boolean;
+      events: (
+        | "commit_pulled"
+        | "pull_failed"
+        | "pull_recovered"
+        | "api_succeeded"
+        | "api_failed"
+        | "api_recovered"
+        | "script_succeeded"
+        | "script_failed"
+        | "script_recovered"
+      )[];
+      labels: {
+        [key: string]: string;
+      };
+      last?: components["schemas"]["Delivery_About"] | null;
+      /** @description The item's identity, as in the configuration */
+      name: string;
       request: components["schemas"]["RequestInfo"];
       /**
        * Format: int64
