@@ -30,8 +30,9 @@ serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and 
 # resolution (env vars, JSON files, Vault), LDAP sign-in with API keys and
 # sessions, git checkouts, the web layer (the error shape, audit events,
 # the web UI, route help from the OpenAPI document), the configuration folder
-# with its API, the HTTP requests written in YAML, and the queue of the
-# webhooks. See its docs/development.md for building against a local checkout.
+# with its API, the HTTP requests written in YAML, the queue of the
+# webhooks, and the start of the log. See its docs/development.md for building
+# against a local checkout.
 secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
@@ -39,6 +40,7 @@ web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
 tokio = { version = "1", features = ["full"] }
 # Query strings and form bodies, encoded as a browser would. Already in the
 # tree through reqwest.
@@ -50,7 +52,6 @@ url = "2"
 tower = { version = "0.5", default-features = false, features = ["util"] }
 tower-http = { version = "0.7", features = ["cors", "trace", "compression-gzip", "request-id", "fs"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 utoipa = { version = "6", features = ["axum_extras"] }
 utoipa-swagger-ui = { version = "10", features = ["axum"] }
 # jiff, not croner's default chrono: chrono is flagged unmaintained

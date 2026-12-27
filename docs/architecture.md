@@ -38,6 +38,7 @@ their old module paths:
 | `config-rs`  | The configuration folder: strict YAML, its store, what a reload changed, the configuration API | `domain::yaml`, `http::config`, `ports::config_store`, `adapters::out::config` |
 | `http-rs`    | An HTTP request in YAML: its checks, templates, authentication, signature, retries and transport | `domain::webhook`, `domain::api` |
 | `webhooks-rs` | The webhook in YAML, its messages, the queue and the history of sends | `domain::webhook`, `application::webhooks` |
+| `logs-rs`    | The start of the log: its level, and text or JSON | `main.rs` calls it |
 
 What stays here is this service's own: the load-time checks on a credential (`CredentialRules`) and
 the access rule type (`projects`) with what it grants, `Permissions`, how api_keys.yaml becomes keys

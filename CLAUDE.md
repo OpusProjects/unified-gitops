@@ -18,7 +18,7 @@ from whose 0.34.0 code it started; the web UI is in `ui/`.
 Rust (edition 2024), axum, tokio, serde + serde_json + serde-saphyr (reads config), utoipa
 (OpenAPI), metrics + metrics-exporter-prometheus, and
 [libs](https://github.com/OpusProjects/libs)'s `secrets-rs`, `auth-rs`, `web-rs`, `git-rs`,
-`config-rs`, `http-rs` and `webhooks-rs` crates.
+`config-rs`, `http-rs`, `webhooks-rs` and `logs-rs` crates.
 
 ## Build & run
 
@@ -137,7 +137,8 @@ with this service's loader by `fs_store`), the file rules, what a reload changed
 (`config_handlers!`); `http/config.rs` keeps `ConfigSummary`, `ReloadInfo` and a `ConfigHost`. `http-rs`: the
 request of a webhook, an API or a script in YAML (`HttpSpec`), its templates, and the engine that sends it.
 `webhooks-rs`: the queue, the messages and the history; which events a pull has stays in
-`application/webhooks.rs`.
+`application/webhooks.rs`. The log starts in `main.rs` with `logs_rs::init()`: `RUST_LOG` sets the level,
+`LOG_FORMAT` text or JSON.
 
 Project pulls, process env, scheduler basics, metrics plumbing and the Users page are still the
 same code as unified-api's, copied: fix a bug in one, check the other.
