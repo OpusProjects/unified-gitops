@@ -1,5 +1,4 @@
 use tracing::{error, info, warn};
-use tracing_subscriber::EnvFilter;
 use unified_gitops::adapters::out::git::cli::CliGit;
 
 #[tokio::main]
@@ -51,11 +50,11 @@ async fn main() {
     // RUST_LOG=debug cargo run → shows debug+info+warn+error
     // RUST_LOG=unified_gitops=debug → only debug from our crate
     // Without RUST_LOG → default is info
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
+    // LOG_FORMAT=json → one JSON object per line, for a log collector
+    if let Err(e) = logs_rs::init() {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
 
     let config_dir = std::env::var("CONFIG_DIR").unwrap_or_else(|_| "config".to_string());
     let cfg = match unified_gitops::config::load_config(&config_dir) {
