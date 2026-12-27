@@ -152,7 +152,7 @@ pub struct AppState {
     // Queues what runs have to tell, and sends it (application::webhooks).
     pub dispatcher: Arc<crate::application::webhooks::Dispatcher>,
     // What sends it: an HTTP client in production, a recorder in tests.
-    pub http: Arc<dyn ports::http_sender::HttpSenderPort>,
+    pub http: Arc<dyn http_rs::port::HttpSenderPort>,
     // Runs script items' files: local processes in production.
     pub process: Arc<dyn ports::process::ProcessPort>,
     // Runs the items that act on a change (application::actions).

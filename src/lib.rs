@@ -33,7 +33,7 @@ pub struct AppBuilder {
     apis: HashMap<String, domain::api::Api>,
     scripts: HashMap<String, domain::script::Script>,
     process: Arc<dyn ports::process::ProcessPort>,
-    http: Arc<dyn ports::http_sender::HttpSenderPort>,
+    http: Arc<dyn http_rs::port::HttpSenderPort>,
     secrets_settings: config::SecretsConfig,
     projects_dir: std::path::PathBuf,
     ui: crate::config::UiConfig,
@@ -63,7 +63,7 @@ impl AppBuilder {
             apis: HashMap::new(),
             scripts: HashMap::new(),
             process: Arc::new(adapters::out::process::LocalProcess::new()),
-            http: Arc::new(adapters::out::http_client::http::ReqwestSender::new()),
+            http: Arc::new(http_rs::client::ReqwestSender::new()),
             secrets_settings: config::SecretsConfig::default(),
             projects_dir: std::path::PathBuf::from("projects"),
             ui: crate::config::UiConfig::default(),
@@ -144,7 +144,7 @@ impl AppBuilder {
     }
 
     // What webhooks are sent through: a recorder in tests.
-    pub fn http(mut self, http: Arc<dyn ports::http_sender::HttpSenderPort>) -> Self {
+    pub fn http(mut self, http: Arc<dyn http_rs::port::HttpSenderPort>) -> Self {
         self.http = http;
         self
     }

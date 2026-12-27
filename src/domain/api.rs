@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use utoipa::ToSchema;
 
-use crate::domain::http::{self, HttpSpec, Retry};
-use crate::domain::template::{self, Allowed};
 use crate::domain::trigger::{Trigger, glob};
 use crate::domain::webhook::EVENT_FIELDS;
+use http_rs::spec::{self as http, HttpSpec, Retry};
+use http_rs::template::{self, Allowed};
 
 // An API item: when the watched project changes, call an API with what
 // changed. One request per changed file (its contents as the body), or one
@@ -243,6 +243,10 @@ impl Api {
             "api",
             self.credential.is_some(),
             &http::Contexts {
+                url: Allowed {
+                    roots: url_context.roots,
+                    fields: url_context.fields,
+                },
                 request: Allowed {
                     roots: url_context.roots,
                     fields: url_context.fields,

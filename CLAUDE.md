@@ -17,7 +17,8 @@ from whose 0.34.0 code it started; the web UI is in `ui/`.
 
 Rust (edition 2024), axum, tokio, serde + serde_json + serde-saphyr (reads config), utoipa
 (OpenAPI), metrics + metrics-exporter-prometheus, and
-[libs](https://github.com/OpusProjects/libs)'s `secrets-rs`, `auth-rs`, `web-rs` and `git-rs` crates.
+[libs](https://github.com/OpusProjects/libs)'s `secrets-rs`, `auth-rs`, `web-rs`, `git-rs`,
+`config-rs`, `http-rs`, `webhooks-rs` and `logs-rs` crates.
 
 ## Build & run
 
@@ -44,33 +45,25 @@ src/
 │   ├── script.rs             # Script: the file (in the watched project or another), args,
 │   │                         #   interpreter, working_dir, env, per, stdin, exit codes, output
 │   ├── run.rs                # Run, Step, RunLog (history + failing → recovered), Kind
-│   ├── http.rs               # HttpSpec, shared by every outbound block: url, method, headers,
-│   │                         #   query, auth (bearer/basic/header/query/oauth2/login), signature,
-│   │                         #   statuses, TLS, proxy, rate limit; Retry; Wait (poll a job)
-│   ├── template.rs           # `$event.project` templates and `$poll.status == x` conditions
 │   ├── trigger.rs            # PathFilter (globs over changed files); Trigger: on change,
 │   │                         #   startup, schedule (cron), manual; debounce
-│   ├── yaml.rs               # YAML → JSON with exact scalars ("0644" stays a string)
+│   ├── yaml.rs               # config-rs's YAML → JSON with exact scalars ("0644" stays a string)
 │   ├── credential.rs, api_key.rs, ldap.rs, project.rs, sync_health.rs
 ├── application/
 │   ├── projects.rs           # pull a checkout (bounded by timeout_seconds), tell what it did
-│   ├── http.rs               # Engine: HttpSpec → request; auth tokens, signing, retries,
-│   │                         #   Retry-After, rate limits, wait polling
-│   ├── webhooks.rs           # event per pull (detect), message, body, queue + worker
+│   ├── webhooks.rs           # event per pull (detect) and its message; webhooks-rs queues and sends
 │   ├── actions.rs            # Runner: which items a commit starts, debounce, one run per item
 │   │                         #   at a time, an API run file by file, a script's executions,
 │   │                         #   their record and events
 │   ├── credentials.rs, login.rs, config.rs (reload)
 ├── ports/                    # git, secrets, directory, config_store, venv, process (runs a
-│                             #   script),
-│                             #   http_sender (sends one built HTTP request)
+│                             #   script)
 └── adapters/
     ├── in/http/              # projects, apis, scripts, webhooks, credentials, settings, users (auth), config,
     │                         #   login, session, auth, metrics, health, html (browsable API),
     │                         #   ui_assets
     ├── in/scheduler/         # project pulls; item cron schedules; reload generations
     └── out/
-        ├── http_client/http.rs # HttpSenderPort → reqwest, one client per Transport
         ├── process.rs          # ProcessPort → a child in its own process group; SIGTERM, then
         │                       #   SIGKILL on timeout; output tail kept
         ├── process_env.rs      # the scrubbed environment every script starts from
@@ -94,7 +87,7 @@ parsed strictly (`deny_unknown_fields`); restart-only keys are named in `Restart
 - **One message per pull.** A pull produces at most one of `commit_pulled`, `pull_failed`,
   `pull_recovered`; a failure is told when it starts and the recovery when it ends.
 - **Webhooks are generic.** One HTTP request shaped by the item (`webhook.body` over `$event`);
-  no receiver is special-cased. Every outbound request goes through `application/http.rs`.
+  no receiver is special-cased. Every outbound request goes through `http-rs`.
 - **Templates are checked at load.** `$event.<field>` must be an event field (`EVENT_FIELDS`), a
   root must be available where it is written; what validates is what renders.
 - **Items act on what changed.** A pull lists the files its commits touched; each item whose
@@ -133,14 +126,19 @@ when to pull, the per-checkout lock, webhooks and sync health stay in `applicati
 
 The web layer comes the same way from [libs](https://github.com/OpusProjects/libs)'s `web-rs` crate:
 `ApiError`/`ErrorBody` (`http::error`), `audit::record`, the web UI serving (`http::ui_assets`, fixed to
-`Permissions`), the route help the browsable pages read from the OpenAPI document (`http::spec`), and the
-config API: the store (`FsConfigStore`, built with this service's loader by `fs_store`), the file rules
-and every config route's logic. `http/config.rs` keeps the route functions, `ConfigSummary`,
-`ReloadInfo` and a `ConfigHost` (what a reload does). The browsable pages and the sign-in form come
+`Permissions`), the route help the browsable pages read from the OpenAPI document (`http::spec`). The browsable pages and the sign-in form come
 from it too: `http::html::site()` is this service's `Site`, and `http/login.rs` keeps the route
 functions and a `SignIn` that runs the LDAP login and maps its `Grant`. The Users page (`http/users.rs`)
 stays here, its fields being this service's scopes. It moves to a new release
 together with the other crates.
+
+Three more come from the same place. `config-rs`: the strict YAML reader, the store (`FsConfigStore`, built
+with this service's loader by `fs_store`), the file rules, what a reload changed and every config route
+(`config_handlers!`); `http/config.rs` keeps `ConfigSummary`, `ReloadInfo` and a `ConfigHost`. `http-rs`: the
+request of a webhook, an API or a script in YAML (`HttpSpec`), its templates, and the engine that sends it.
+`webhooks-rs`: the queue, the messages and the history; which events a pull has stays in
+`application/webhooks.rs`. The log starts in `main.rs` with `logs_rs::init()`: `RUST_LOG` sets the level,
+`LOG_FORMAT` text or JSON.
 
 Project pulls, process env, scheduler basics, metrics plumbing and the Users page are still the
 same code as unified-api's, copied: fix a bug in one, check the other.

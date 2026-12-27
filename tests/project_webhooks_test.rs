@@ -7,9 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tower::ServiceExt;
 
-use unified_gitops::ports::http_sender::{
-    HttpSenderPort, OutboundRequest, OutboundResponse, SendFuture,
-};
+use http_rs::port::{HttpSenderPort, OutboundRequest, OutboundResponse, SendFuture};
 
 // Project webhooks through the real router and a real repository over
 // file://: a pull that brings a commit sends commit_pulled with the files

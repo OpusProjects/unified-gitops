@@ -6,6 +6,16 @@ Structured logs on stdout (`RUST_LOG` sets the level, default `info`). Every pul
 and run that could not start logs a line. Every pull, run, dry run and test send made over the API
 logs an `audit` event with the actor (key name or `ldap:<username>`), the action and the outcome.
 
+With `LOG_FORMAT=json` each line is a JSON object, for Loki and other collectors. This finds every
+change made through the API:
+
+```logql
+{container="unified-gitops"} | json | target="audit"
+```
+
+[The page of the log library](https://github.com/OpusProjects/libs/blob/main/docs/logs.md#sending-the-log-to-loki) has a collector to copy. Any other
+value than `text` (the default) or `json` stops the start.
+
 ## Metrics
 
 `GET /metrics`, Prometheus text. Public by default, like the probes; set

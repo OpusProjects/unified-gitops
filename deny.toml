@@ -36,6 +36,6 @@ multiple-versions = "warn"
 unknown-registry = "deny"
 unknown-git = "deny"
 # The one git source allowed: the libs repository (secrets, sign-in, git
-# checkouts and the web layer), shared with unified-api and pinned by release tag
+# checkouts, the web layer, the configuration, HTTP requests and webhooks), shared with unified-api and pinned by release tag
 # in Cargo.toml.
 allow-git = ["https://github.com/OpusProjects/libs"]
