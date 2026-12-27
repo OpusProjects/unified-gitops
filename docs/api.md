@@ -24,6 +24,7 @@ session also need its `X-CSRF-Token`). Every failure is `{"error": "..."}`.
 | `/api/v1/credentials`                 | GET    | admin                | Credentials: where from, whether they resolve      |
 | `/api/v1/settings`                    | GET    | admin                | The configuration in force, defaults included      |
 | `/api/v1/auth`                        | GET    | any key              | Who the caller is; for admin, every way in         |
+| `/api/v1/session/extend`              | POST   | a browser session    | Start the session's time again, up to 12 hours after the sign-in |
 | `/api/v1/config…`                     | …      | admin                | The configuration directory (see config-api.md)    |
 | `/healthz`, `/readyz`                 | GET    | public               | Probes                                             |
 | `/metrics`                            | GET    | public (or key)      | Prometheus exposition                              |
