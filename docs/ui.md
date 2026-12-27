@@ -35,6 +35,9 @@ without a session sends the browser there with `?next=` set to the page it was o
 or LDAP rule sees only its projects and their APIs and scripts; webhooks, credentials and the
 configuration are admin-only and leave the menu.
 
+A session lasts one hour (`server.ui.session_ttl_seconds`). A minute before the end, the page counts
+down, and **Stay signed in** starts the hour again, up to 12 hours after the sign-in.
+
 The session cookie is `ugitops_session`, so signing in to unified-gitops and unified-api on the same
 host (different ports) keeps two separate sessions.
 

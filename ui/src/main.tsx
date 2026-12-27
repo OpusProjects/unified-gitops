@@ -21,6 +21,9 @@ import { ScriptsPage } from "./features/scripts/ScriptsPage";
 
 startApp({
   product: "Unified GitOps",
+  // The mark alone: the tab icon has a square of its own, which would show as
+  // a box on the dark menu.
+  logo: "/logo.svg",
   sections: [
     {
       path: "/",
