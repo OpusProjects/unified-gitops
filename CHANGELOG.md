@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.0](https://github.com/OpusProjects/unified-gitops/compare/v0.5.5...v0.6.0) (2026-12-27)
+
+
+### Added
+
+* warn before the session ends, with a button to stay signed in ([#87](https://github.com/OpusProjects/unified-gitops/issues/87)) ([ae19f86](https://github.com/OpusProjects/unified-gitops/commit/ae19f86de34b8dbc41cc875f11665fd4c40d1541))
+* write the log as JSON when LOG_FORMAT asks for it ([#90](https://github.com/OpusProjects/unified-gitops/issues/90)) ([2b93cbe](https://github.com/OpusProjects/unified-gitops/commit/2b93cbec4cb3534e14ac6753a521e79d00e97ae9))
+
+
+### Fixed
+
+* remove the items panel from the configuration page ([#85](https://github.com/OpusProjects/unified-gitops/issues/85)) ([408ac32](https://github.com/OpusProjects/unified-gitops/commit/408ac323958d5a0cde6e69bf61df55da7939510d))
+
 ## [0.5.5](https://github.com/OpusProjects/unified-gitops/compare/v0.5.4...v0.5.5) (2026-12-24)
 
 
