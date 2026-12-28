@@ -202,12 +202,15 @@ async fn scripts_run_with_what_changed() {
     assert_eq!(status, StatusCode::OK);
     let reload = out.join("reload.txt");
     until("1", || reload.exists() && out.join("each.txt").exists()).await;
+    // Each run is logged a moment after its script ends, in either order.
     until("2", || {
-        state
-            .runner
-            .log
-            .last(unified_gitops::domain::run::Kind::Script, "each")
-            .is_some()
+        ["each", "reload"].iter().all(|script| {
+            state
+                .runner
+                .log
+                .last(unified_gitops::domain::run::Kind::Script, script)
+                .is_some()
+        })
     })
     .await;
     let text = std::fs::read_to_string(&reload).unwrap();
