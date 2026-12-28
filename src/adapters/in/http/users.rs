@@ -5,11 +5,8 @@ use std::sync::Arc;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::adapters::r#in::http::auth::{
-    ApiKeys, AuthContext, AuthMethod, BrowserIdentity, Permissions,
-};
+use crate::adapters::r#in::http::auth::{ApiKeys, AuthContext, BrowserIdentity, Permissions};
 use crate::adapters::r#in::http::error::ErrorBody;
-use crate::domain::api_key::ApiKeyRole;
 
 // Who can get in, and how — read-only, for the UI's Users page.
 //
@@ -87,13 +84,6 @@ pub struct ApiKeyInfo {
     pub projects: Vec<String>,
 }
 
-fn role_name(role: ApiKeyRole) -> &'static str {
-    match role {
-        ApiKeyRole::Admin => "admin",
-        ApiKeyRole::Restricted => "restricted",
-    }
-}
-
 // Sorted so the page and any diff of this response are stable.
 fn scope(permissions: &Permissions) -> (&'static str, Vec<String>) {
     match permissions {
@@ -127,11 +117,7 @@ pub async fn get_auth(
 
     let me = Me {
         name: auth.key_name.clone(),
-        method: match auth.method {
-            AuthMethod::Open => "open",
-            AuthMethod::ApiKey => "api_key",
-            AuthMethod::Ldap => "ldap",
-        },
+        method: auth.method.name(),
         role,
         projects,
         csrf_token: session.map(|axum::Extension(identity)| identity.csrf),
@@ -153,7 +139,7 @@ pub async fn get_auth(
                 name: rule.name.clone(),
                 groups: rule.groups.clone(),
                 users: rule.users.clone(),
-                role: role_name(rule.role),
+                role: rule.role.name(),
                 projects: rule.projects.clone(),
             })
             .collect(),

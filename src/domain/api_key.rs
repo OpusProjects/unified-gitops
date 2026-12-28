@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
 
 // Configuration shape of one API key — api_keys.yaml.
@@ -88,17 +88,9 @@ impl ApiKeyDef {
     }
 }
 
-// `rename_all = "lowercase"` lets the YAML say `role: admin` instead of
-// `role: Admin` — config files shouldn't care about Rust naming style.
-#[derive(Debug, Deserialize, Serialize, Clone, Copy, PartialEq, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum ApiKeyRole {
-    Admin,
-    // Restricted is the default: forgetting `role:` must never silently
-    // hand out admin. #[default] marks which variant Default::default() picks.
-    #[default]
-    Restricted,
-}
+// admin or restricted, and restricted when nobody wrote it: from auth-rs, shared
+// with unified-api.
+pub use auth_rs::ApiKeyRole;
 
 #[cfg(test)]
 mod tests {
