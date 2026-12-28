@@ -61,6 +61,17 @@
     }
   ],
   "packages": {
-    ".": {}
+    ".": {
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "deploy/compose/compose.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/k8s/deployment.yaml"
+        }
+      ]
+    }
   }
 }

@@ -7,7 +7,7 @@
 # one-line change.
 services:
   unified-gitops:
-    image: ghcr.io/opusprojects/unified-gitops:0.1.0
+    image: ghcr.io/opusprojects/unified-gitops:0.6.1 # x-release-please-version
     ports: ["8183:8183"]
     # The env table from docs/deployment.md (API keys, credential values);
     # chmod 600 and gitignored. `required: false` keeps the CI lint working
