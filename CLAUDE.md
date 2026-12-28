@@ -16,9 +16,9 @@ from whose 0.34.0 code it started; the web UI is in `ui/`.
 ## Tech stack
 
 Rust (edition 2024), axum, tokio, serde + serde_json + serde-saphyr (reads config), utoipa
-(OpenAPI), metrics + metrics-exporter-prometheus, and
+(OpenAPI), metrics, and
 [libs](https://github.com/OpusProjects/libs)'s `secrets-rs`, `auth-rs`, `web-rs`, `git-rs`,
-`config-rs`, `http-rs`, `webhooks-rs` and `logs-rs` crates.
+`config-rs`, `http-rs`, `webhooks-rs`, `logs-rs`, `projects-rs`, `metrics-rs` and `connectors-rs` crates.
 
 ## Build & run
 
@@ -61,12 +61,11 @@ src/
 └── adapters/
     ├── in/http/              # projects, apis, scripts, webhooks, credentials, settings, users (auth), config,
     │                         #   login, session, auth, metrics, health, html (browsable API),
-    │                         #   ui_assets
+    │                         #   routes (the layers around them are web-rs's)
     ├── in/scheduler/         # project pulls; item cron schedules; reload generations
     └── out/
         ├── process.rs          # ProcessPort → a child in its own process group; SIGTERM, then
         │                       #   SIGKILL on timeout; output tail kept
-        ├── process_env.rs      # the scrubbed environment every script starts from
         ├── git/, secrets/, directory/, config/, python.rs
 tests/                        # integration tests
 ui/                           # the web UI (React, Vite): src/, tests/ (Playwright, mocked API);
@@ -122,12 +121,12 @@ Git checkouts come the same way from [libs](https://github.com/OpusProjects/libs
 `GitPort`, `Remote`, `Commit`, `CommitRange` and `CliGit` (clone, pull, revision, tree, commits,
 export), and `without_userinfo` / `redact_userinfo`, re-exported from `ports::git`,
 `adapters::out::git::cli` and `domain::project`. `GitProject::remote()` is what a project hands to git;
-when to pull, the per-checkout lock, webhooks and sync health stay in `application/projects.rs`.
+when to pull and what a pull tells stay in `application/projects.rs`.
 
 The web layer comes the same way from [libs](https://github.com/OpusProjects/libs)'s `web-rs` crate:
-`ApiError`/`ErrorBody` (`http::error`), `audit::record`, the web UI serving (`http::ui_assets`, fixed to
-`Permissions`), the route help the browsable pages read from the OpenAPI document (`http::spec`). The browsable pages and the sign-in form come
-from it too: `http::html::site()` is this service's `Site`, and `http/login.rs` keeps the route
+`ApiError`/`ErrorBody` (`http::error`), `audit::record`, the router around the routes (`web_rs::router::App`:
+sign-in, the web UI, CORS, body limit, access log; `http/routes.rs` gives it ours), the route help the browsable
+pages read from the OpenAPI document (`http::spec`). The browsable pages and the sign-in form come from it too: `http::html::site()` is this service's `Site`, and `http/login.rs` keeps the route
 functions and a `SignIn` that runs the LDAP login and maps its `Grant`. The Users page (`http/users.rs`)
 stays here, its fields being this service's scopes. It moves to a new release
 together with the other crates.
@@ -140,8 +139,13 @@ request of a webhook, an API or a script in YAML (`HttpSpec`), its templates, an
 `application/webhooks.rs`. The log starts in `main.rs` with `logs_rs::init()`: `RUST_LOG` sets the level,
 `LOG_FORMAT` text or JSON.
 
-Project pulls, process env, scheduler basics, metrics plumbing and the Users page are still the
-same code as unified-api's, copied: fix a bug in one, check the other.
+`projects-rs`: the steps of a pull (credential, lock, time limit) and its health and history; what happens around
+it stays in `application/projects.rs`. `metrics-rs`: the recorder, the request and process metrics, who may read
+`/metrics`. `connectors-rs`: the environment a script starts with and the virtualenvs; following a script
+(`adapters/out/process.rs`) is ours, since it keeps both outputs in one text, in the order they came.
+
+Scheduler basics and the Users page are still the same code as unified-api's, copied: fix a bug in one,
+check the other.
 
 ## Releasing
 

@@ -259,7 +259,7 @@ impl AppBuilder {
     // same state) and by tests that drive a pull directly
     pub fn build_with_state(self) -> (Router<()>, Arc<AppState>) {
         // Install the metrics recorder before anything can record
-        adapters::r#in::http::metrics::init();
+        metrics_rs::install();
 
         // The resolver chain always sits behind the reloadable indirection,
         // in tests as in production: one shape to reason about, and a reload

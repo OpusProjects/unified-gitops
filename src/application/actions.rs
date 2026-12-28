@@ -924,14 +924,7 @@ async fn run_script(ports: &Ports, script: &Script, request: &Request) -> Run {
         ),
         ("GITOPS_CHANGED_FILES".to_string(), files.join("\n")),
     ];
-    let venv_bin = {
-        let bin = ports
-            .projects_dir
-            .join(crate::ports::venv::VENVS_DIR)
-            .join(home_project)
-            .join("bin");
-        bin.is_dir().then(|| bin.to_string_lossy().into_owned())
-    };
+    let venv_bin = crate::ports::venv::bin_dir(&ports.projects_dir, home_project);
     let working_dir = match &command.working_dir {
         Some(dir) => watched.join(dir),
         None => watched.clone(),

@@ -15,13 +15,8 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-# Basic auth header for webhook credentials. default-features = false drops
-# base64's default `simd-unsafe` feature: we encode one short header per
-# request, so the SIMD engines' unsafe code buys nothing here.
-base64 = { version = "0.23", default-features = false, features = ["std"] }
 dashmap = "6"
 metrics = "0.25.1"
-metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 serde = { version = "1", features = ["derive", "rc"] }   # rc: Serialize/Deserialize for Arc<T>
 serde_json = "1"
 serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and desired state, writes the state copy
@@ -31,29 +26,23 @@ serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and 
 # sessions, git checkouts, the web layer (the error shape, audit events,
 # the web UI, route help from the OpenAPI document), the configuration folder
 # with its API, the HTTP requests written in YAML, the queue of the
-# webhooks, and the start of the log. See its docs/development.md for building
-# against a local checkout.
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
-logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.6.0" }
+# webhooks, the start of the log, the pulls of the projects with their health,
+# the metrics page, and what a script sees when it starts. See its
+# docs/development.md for building against a local checkout.
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
+connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.7.0" }
 tokio = { version = "1", features = ["full"] }
-# Query strings and form bodies, encoded as a browser would. Already in the
-# tree through reqwest.
-url = "2"
-# The CORS middleware wraps tower-http's CorsLayer around the rest of the
-# stack per request (Layer + oneshot from `util`), which is what makes the
-# origin list reloadable. Already in the tree as an axum dependency — this
-# adds no new code to the build.
-tower = { version = "0.5", default-features = false, features = ["util"] }
-tower-http = { version = "0.7", features = ["cors", "trace", "compression-gzip", "request-id", "fs"] }
 tracing = "0.1"
 utoipa = { version = "6", features = ["axum_extras"] }
-utoipa-swagger-ui = { version = "10", features = ["axum"] }
 # jiff, not croner's default chrono: chrono is flagged unmaintained
 # (RUSTSEC-2026-0543). jiff 1.0 is the line croner and web-rs use, so the
 # build carries one; "std" for the clock, and no time zone database, since
@@ -73,6 +62,6 @@ futures = "0.3"
 # microseconds instead of making the suite wait
 tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
-tower = "0.5"            # to call the app as a service (no TCP)
+tower = { version = "0.5", features = ["util"] }   # to call the app as a service (no TCP)
 http-body-util = "0.1"   # to read the body of responses
 

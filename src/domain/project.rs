@@ -16,7 +16,7 @@ pub struct GitProject {
     pub git_url: String,
 
     // Branch to clone/pull — if not specified, "main"
-    #[serde(default = "default_branch")]
+    #[serde(default = "projects_rs::default_branch")]
     pub branch: String,
 
     // Credentials for a private repo (GitHub token, SSH key, etc.):
@@ -44,7 +44,7 @@ pub struct GitProject {
     // Maximum seconds a clone/pull may take before it is aborted (default 300,
     // same convention as sources and enrichers). Bounds whatever awaits the
     // sync — an unreachable remote used to hang git (and its caller) forever.
-    #[serde(default = "crate::domain::default_timeout_seconds")]
+    #[serde(default = "projects_rs::default_timeout_seconds")]
     pub timeout_seconds: u64,
 
     // Build and maintain a Python virtualenv from the checkout's
@@ -106,13 +106,6 @@ impl GitProject {
              release; write credentials: [{credential}]"
         ))
     }
-}
-
-// Function that returns the default value for branch.
-// #[serde(default = "function_name")] calls this function
-// when the field does not appear in the YAML.
-fn default_branch() -> String {
-    "main".to_string()
 }
 
 // Credentials written into an address, kept out of what is shown and logged:

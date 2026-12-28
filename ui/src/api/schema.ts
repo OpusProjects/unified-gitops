@@ -526,33 +526,31 @@ export interface components {
     CredentialInfo: {
       /**
        * @description Where the secrets are read from: `vault`, `env`, `file`, or `files`
-       *     (only file paths handed to the script)
+       *     (only the paths of files)
        */
       backend: string;
-      description?: string | null;
       /** @description The environment variables read, for an env-backed credential */
       env_vars: string[];
       /** @description Why not: the resolver's message, naming what is missing */
       error?: string | null;
-      /** @description Files handed to the script by path (an SSH key, a certificate) */
+      /** @description The files it names, handed over by their path (an SSH key, a certificate) */
       file_keys: components["schemas"]["FileKeyInfo"][];
-      /** @description The item's identity, as in the configuration */
-      name: string;
-      /** @description Whether the secrets resolve right now, asked as a sync asks */
+      /** @description Whether the secrets resolve right now, asked as the service asks for them */
       resolves: boolean;
       secret_file?: string | null;
-      /** @description The names the connector receives the secrets under (not their values) */
+      /** @description The names of the fields it delivers (not their values) */
       secret_keys: string[];
       /** @description `username_password`, `token`, `ssh_key` or `vault` */
       type: string;
-      used_by: components["schemas"]["CredentialUsersInfo"];
-      /**
-       * @description The `type: vault` credential a vault_path is read from (absent = the
-       *     deprecated config.yaml secrets.vault)
-       */
+      /** @description The `type: vault` credential a vault_path is read from */
       vault?: string | null;
       vault_connection?: components["schemas"]["VaultConnectionInfo"] | null;
       vault_path?: string | null;
+    } & {
+      description?: string | null;
+      /** @description The item's identity, as in the configuration */
+      name: string;
+      used_by: components["schemas"]["CredentialUsersInfo"];
     };
     CredentialUsersInfo: {
       /** @description API items that call with it */
@@ -615,6 +613,7 @@ export interface components {
       | "script_recovered";
     FileKeyInfo: {
       name: string;
+      /** @description Where the file is, never what it holds */
       path: string;
     };
     /** @enum {string} */
@@ -971,9 +970,8 @@ export interface components {
       auth: string;
       /**
        * Format: int64
-       * @description How long a value read from this Vault is reused, as in effect: the
-       *     deprecated config.yaml `secrets.cache_ttl_seconds` while it is set,
-       *     else this Vault's own (default 60). 0 = no cache
+       * @description How long a value read from this Vault is reused, as in effect
+       *     (default 60). 0 = no cache
        */
       cache_ttl_seconds: number;
       kubernetes_role?: string | null;

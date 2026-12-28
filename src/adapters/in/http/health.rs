@@ -5,7 +5,6 @@ use std::sync::Arc;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::domain::sync_health::SyncHealth;
 
 #[utoipa::path(
     get,
@@ -67,13 +66,7 @@ pub async fn readyz(State(state): State<Arc<AppState>>) -> Json<ReadyStatus> {
 // Whether periodic work keeps succeeding: last attempt, last success, last
 // error, consecutive failures. The same shape unified-api reports for its
 // sources, so one UI component draws both.
-#[derive(Serialize, ToSchema)]
-pub struct SyncHealthInfo {
-    pub last_attempt_age_seconds: Option<u64>,
-    pub last_success_age_seconds: Option<u64>,
-    pub last_error: Option<String>,
-    pub consecutive_failures: u32,
-}
+pub use projects_rs::SyncHealth as SyncHealthInfo;
 
 // One pull of a project, newest first in its `history`: what the health
 // above sums up, pull by pull. The same shape unified-api reports for its
@@ -107,7 +100,7 @@ pub struct RunInfo {
 impl From<crate::domain::sync_health::RunRecord> for RunInfo {
     fn from(run: crate::domain::sync_health::RunRecord) -> Self {
         Self {
-            age_seconds: crate::domain::unix_now().saturating_sub(run.started_at),
+            age_seconds: run.age_seconds(),
             started_at: run.started_at,
             duration_ms: run.duration_ms,
             trigger: run.trigger.name(),
@@ -115,17 +108,6 @@ impl From<crate::domain::sync_health::RunRecord> for RunInfo {
             error: run.error,
             revision_before: run.revision_before,
             revision: run.revision,
-        }
-    }
-}
-
-impl From<SyncHealth> for SyncHealthInfo {
-    fn from(health: SyncHealth) -> Self {
-        Self {
-            last_attempt_age_seconds: health.last_attempt_age_seconds,
-            last_success_age_seconds: health.last_success_age_seconds,
-            last_error: health.last_error,
-            consecutive_failures: health.consecutive_failures,
         }
     }
 }

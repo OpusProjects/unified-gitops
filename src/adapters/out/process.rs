@@ -1,15 +1,21 @@
 use std::collections::VecDeque;
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
+use connectors_rs::{environment, spawn};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
-use crate::adapters::out::process_env::{apply_venv, scrubbed_command, spawn};
 use crate::ports::process::{ExecFuture, Execution, Exited, ProcessPort};
 
 // ProcessPort over tokio's processes. A script runs in its own process
 // group, so a timeout stops what it started too: SIGTERM to the group, then
 // SIGKILL after the grace.
+//
+// What a script sees of this service's environment, and how it is started,
+// are connectors-rs's, shared with unified-api. Following it is our own and not
+// the `Script` of that crate: a run keeps both outputs in one text, in the
+// order they came, and only its end when it is long.
 #[derive(Default)]
 pub struct LocalProcess;
 
@@ -26,7 +32,7 @@ impl ProcessPort for LocalProcess {
 }
 
 async fn run(execution: Execution) -> Result<Exited, String> {
-    let mut cmd = scrubbed_command(&execution.program);
+    let mut cmd = environment::clean(Path::new(&execution.program));
     cmd.args(&execution.args)
         .current_dir(&execution.working_dir)
         .envs(execution.env.iter().map(|(k, v)| (k, v)))
@@ -39,8 +45,13 @@ async fn run(execution: Execution) -> Result<Exited, String> {
         .stderr(Stdio::piped())
         .process_group(0)
         .kill_on_drop(true);
-    if let Some(bin) = &execution.venv_bin {
-        apply_venv(&mut cmd, bin);
+    // The bin directory is what goes on PATH; the virtualenv is its parent.
+    if let Some(venv) = execution
+        .venv_bin
+        .as_deref()
+        .and_then(|bin| Path::new(bin).parent())
+    {
+        environment::activate(&mut cmd, venv);
     }
     let mut child = spawn(&mut cmd)
         .await

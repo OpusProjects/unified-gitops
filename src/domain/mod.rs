@@ -18,8 +18,3 @@ pub fn unix_now() -> u64 {
         .map(|d| d.as_secs())
         .unwrap_or(0)
 }
-
-// Default timeout for git pulls and other bounded work.
-pub fn default_timeout_seconds() -> u64 {
-    300
-}
