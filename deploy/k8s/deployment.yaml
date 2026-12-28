@@ -33,7 +33,7 @@ spec:
         runAsNonRoot: true
       containers:
         - name: unified-gitops
-          image: ghcr.io/opusprojects/unified-gitops:0.1.0
+          image: ghcr.io/opusprojects/unified-gitops:0.6.1 # x-release-please-version
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8183
