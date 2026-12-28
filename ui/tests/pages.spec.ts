@@ -1,26 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./fixtures/api";
+import { PAGES } from "./fixtures/pages";
 
 // Every section opens on its own heading, with no error thrown on the way.
-const PAGES: [string, string][] = [
-  ["/", "Overview"],
-  ["/apis", "APIs"],
-  ["/apis/users", "users"],
-  ["/apis/groups", "groups"],
-  ["/apis/audit", "audit"],
-  ["/scripts", "Scripts"],
-  ["/scripts/reload-dns", "reload-dns"],
-  ["/scripts/cleanup", "cleanup"],
-  ["/projects", "Projects"],
-  ["/projects/prj-infra", "prj-infra"],
-  ["/credentials", "Credentials"],
-  ["/credentials/cred-store", "cred-store"],
-  ["/webhooks", "Webhooks"],
-  ["/webhooks/wh-failures", "wh-failures"],
-  ["/metrics", "Metrics"],
-  ["/config", "Configuration"],
-];
-
 for (const [path, heading] of PAGES) {
   test(`${path} opens`, async ({ page }) => {
     const errors: string[] = [];
