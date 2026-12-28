@@ -29,8 +29,20 @@ spec:
       labels:
         app: unified-gitops
     spec:
+      # Set it to true if a `vault` credential signs in with kubernetes_role:
+      # that is the only thing here that needs the token of the service account.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        # The user of the image, by number: Kubernetes can't tell from a name
+        # that it is not root, and refuses to start it
+        runAsUser: 999
+        runAsGroup: 999
+        # Lets that user write to the volume and read the secret files
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: unified-gitops
           image: ghcr.io/opusprojects/unified-gitops:0.6.1 # x-release-please-version
@@ -44,9 +56,16 @@ spec:
           envFrom:
             - secretRef:
                 name: unified-gitops-env
-          # The listener binds before the boot project clones (0.14+), so
-          # startup is quick even with unreachable git remotes; /readyz stays
-          # red until the first source has synced.
+          # Only the volume and /tmp can be written: keep projects.dir on the
+          # volume
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # The listener binds before the boot project clones, so startup is
+          # quick even with unreachable git remotes; /readyz doesn't depend on
+          # them either.
           startupProbe:
             httpGet:
               path: /healthz
@@ -73,6 +92,8 @@ spec:
               readOnly: true
             - name: state
               mountPath: /var/lib/unified-gitops
+            - name: tmp
+              mountPath: /tmp
             - name: fleet-ssh
               mountPath: /run/secrets/fleet-ssh
               readOnly: true
@@ -87,13 +108,16 @@ spec:
         - name: state
           persistentVolumeClaim:
             claimName: unified-gitops-state
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
         - name: fleet-ssh
           secret:
             secretName: unified-gitops-secrets
             items:
               - key: ssh-private-key
                 path: id_ed25519
-                mode: 256 # 0400 — the key is read-only for the app user
+                mode: 256 # 0400: nobody can write it, and fsGroup lets the app read it
         - name: gitlab
           secret:
             secretName: unified-gitops-secrets

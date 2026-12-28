@@ -53,7 +53,7 @@ RUN apt-get update && apt-get install -y \
     python3-requests python3-yaml python3-jinja2 python3-pyvmomi \
     && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -r unified && useradd -r -g unified -s /sbin/nologin unified
+RUN groupadd -r -g 999 unified && useradd -r -u 999 -g unified -s /sbin/nologin unified
 
 # Writable state directory: project checkouts. In k8s, mount a volume over
 # it.
