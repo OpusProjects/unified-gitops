@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.6.1](https://github.com/OpusProjects/unified-gitops/compare/v0.6.0...v0.6.1) (2026-12-28)
+
+
+### Fixed
+
+* complete a Python environment whose build was cut off ([340ff0d](https://github.com/OpusProjects/unified-gitops/commit/340ff0d27255005e526dba3ce0c4ac92cfcc5e7f))
+
 ## [0.6.0](https://github.com/OpusProjects/unified-gitops/compare/v0.5.5...v0.6.0) (2026-12-27)
 
 
