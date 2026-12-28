@@ -1,12 +1,12 @@
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::path::Path;
+use std::sync::Arc;
 
-use dashmap::DashMap;
-use tokio::sync::RwLock;
+pub use projects_rs::RunOrigin;
+use projects_rs::{checkout_lock, count_git_request};
 
 use crate::application::webhooks::{Dispatcher, PullEvent, PullOutcome, after_pull};
 use crate::domain::project::GitProject;
-use crate::domain::sync_health::{RunRecord, RunTrigger, SyncHealthRegistry};
+use crate::domain::sync_health::{RunRecord, SyncHealthRegistry};
 use crate::domain::webhook::Event;
 use crate::ports::git::{CommitRange, GitPort};
 use crate::ports::secrets::SecretsPort;
@@ -24,31 +24,14 @@ use crate::ports::venv::{VenvOutcome, VenvPort};
 // nothing an operator could query or alert on. A broken requirements.txt is
 // the same kind of invisible without this: the scripts would fail at import
 // time, one confusing sync error per source, with the actual cause nowhere.
-// One lock per checkout directory. Several things write to the same
-// checkout: every application on the project pulls it before its run, the
-// project's own task pulls it, a reload clones what is missing, a rollback
-// fetches history into it. Unserialised, two `fetch` + `reset --hard` collide
-// (`index.lock`, "shallow file changed"), a project is cloned twice, and a
-// run reading its desired state while another pull rewrites the files can
-// read a torn tree: a file briefly missing is, with prune, a delete of every
-// object it declares.
 //
-// Writers (pulls, history fetches) take it exclusively; a run takes it
-// shared, only while it reads the commit and its desired state, so a pull
-// waits for those reads and never for a whole apply.
-//
-// Keyed by the directory rather than the project id, and process-wide
-// (OnceLock: initialised on first use, then shared), because the directory is
-// what is shared: boot clones run before AppState exists, and every caller
-// already has the path.
-pub fn checkout_lock(dir: &Path) -> Arc<RwLock<()>> {
-    static LOCKS: OnceLock<DashMap<PathBuf, Arc<RwLock<()>>>> = OnceLock::new();
-    LOCKS
-        .get_or_init(DashMap::new)
-        .entry(dir.to_path_buf())
-        .or_default()
-        .clone()
-}
+// The steps of a pull (the credential, the lock of the checkout, the clone or
+// pull with its time limit) are projects-rs's, shared with unified-api. What
+// is ours is what happens around them: the commits that came in, the
+// virtualenv, and whom a pull tells.
+
+// What the names of this service's metrics start with.
+const METRICS: &str = "unified_gitops";
 
 // Where a pull tells what it did (application::webhooks): every caller that
 // has the configuration passes it. Without it (tests) a pull tells nothing.
@@ -76,20 +59,6 @@ struct Pulled {
     result: Result<Option<Moved>, String>,
     before: Option<String>,
     after: Option<String>,
-}
-
-// What started a pull and who asked, for the project's history.
-#[derive(Debug, Clone)]
-pub struct RunOrigin {
-    pub trigger: RunTrigger,
-    // The API key's name or the signed-in user, for a manual pull.
-    pub by: Option<String>,
-}
-
-impl RunOrigin {
-    pub fn of(trigger: RunTrigger) -> Self {
-        Self { trigger, by: None }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -136,11 +105,7 @@ pub async fn sync_project(
     )
     .await;
 
-    match &result {
-        Ok(_) => health.record_success(project_id),
-        Err(error) => health.record_failure(project_id, error),
-    }
-    health.record_run(
+    health.record(
         project_id,
         RunRecord {
             started_at,
@@ -150,6 +115,7 @@ pub async fn sync_project(
             error: result.as_ref().err().cloned(),
             revision_before: before,
             revision: after.clone(),
+            detail: (),
         },
     );
 
@@ -224,54 +190,40 @@ async fn run(
     list_commits: bool,
 ) -> Pulled {
     let dir = projects_dir.join(project_id);
-    let credentials = match project.credential_id() {
-        Some(credential_id) => match secrets.resolve(credential_id).await {
-            Ok(credentials) => credentials,
-            Err(e) => {
-                // Nothing was pulled, so there is no move of ours to pin
-                // down: read without waiting for the lock.
-                let at = git.revision(&dir).await;
-                return Pulled {
-                    result: Err(format!("credential '{}': {}", credential_id, e.message)),
-                    before: at.clone(),
-                    after: at,
-                };
-            }
-        },
-        None => Default::default(),
+    let credentials = match projects_rs::resolve_credential(secrets, project.credential_id()).await
+    {
+        Ok(credentials) => credentials,
+        Err(error) => {
+            // Nothing was pulled, so there is no move of ours to pin
+            // down: read without waiting for the lock.
+            let at = git.revision(&dir).await;
+            return Pulled {
+                result: Err(error),
+                before: at.clone(),
+                after: at,
+            };
+        }
     };
 
     // Held through the venv step too: it reads the checkout's
     // requirements.txt.
     let lock = checkout_lock(&dir);
     let _writing = lock.write().await;
-    // Bounded like every connector/enricher/output run: a git remote that
-    // never answers used to hang this future — and with it whatever awaited
-    // the sync. Dropping the future on timeout kills the git child
-    // (kill_on_drop in the adapter), so nothing keeps running behind our back.
-    let operation = if dir.join(".git").exists() {
-        "pull"
-    } else {
-        "clone"
-    };
-    let before = git.revision(&dir).await;
-    let started = std::time::Instant::now();
-    let pulled = match tokio::time::timeout(
-        std::time::Duration::from_secs(project.timeout_seconds),
-        git.ensure(&dir, &project.remote(), &credentials),
+    let projects_rs::Pulled {
+        result: pulled,
+        operation,
+        took,
+        before,
+        after,
+    } = projects_rs::pull(
+        git,
+        &dir,
+        &project.remote(),
+        &credentials,
+        project.timeout_seconds,
     )
-    .await
-    {
-        Ok(result) => result.map_err(|e| e.message),
-        Err(_elapsed) => Err(format!(
-            "git operation timed out after {}s",
-            project.timeout_seconds
-        )),
-    };
-    count_git_request(project_id, operation, pulled.is_ok(), started);
-    // Read even when the pull failed, still under the lock: a fetch that
-    // died after its reset leaves the checkout somewhere else.
-    let after = git.revision(&dir).await;
+    .await;
+    count_git_request(METRICS, project_id, operation, pulled.is_ok(), took);
 
     // The rest runs under the same lock; an async block so that `?` ends it
     // and the commits read above are still reported whatever it returns.
@@ -358,7 +310,7 @@ async fn commits(
     match listed {
         Ok(Ok(range)) => {
             if range.fetched {
-                count_git_request(project_id, "fetch", true, started);
+                count_git_request(METRICS, project_id, "fetch", true, started.elapsed());
             }
             Some(range)
         }
@@ -373,58 +325,15 @@ async fn commits(
     }
 }
 
-// Every request this instance makes to a git server: a clone or a pull per
-// project. What the Overview's repositories chart reads.
-pub fn count_git_request(
-    project_id: &str,
-    operation: &'static str,
-    ok: bool,
-    started: std::time::Instant,
-) {
-    let outcome = if ok { "success" } else { "error" };
-    metrics::counter!(
-        "unified_gitops_git_requests_total",
-        "project" => project_id.to_string(),
-        "operation" => operation,
-        "outcome" => outcome
-    )
-    .increment(1);
-    metrics::histogram!(
-        "unified_gitops_git_request_duration_seconds",
-        "project" => project_id.to_string(),
-        "operation" => operation
-    )
-    .record(started.elapsed().as_secs_f64());
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::adapters::out::secrets::mock::MockSecrets;
+    use crate::domain::sync_health::RunTrigger;
     use crate::ports::git::{GitError, GitFuture};
     use std::collections::HashMap;
 
-    use crate::ports::venv::{VenvError, VenvFuture};
-
-    // A VenvPort that counts its calls and answers what it is told to.
-    #[derive(Default)]
-    struct StubVenv {
-        calls: std::sync::atomic::AtomicUsize,
-        fail_with: Option<String>,
-    }
-
-    impl VenvPort for StubVenv {
-        fn ensure(&self, _projects_dir: &Path, _project_id: &str) -> VenvFuture<'_> {
-            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let fail_with = self.fail_with.clone();
-            Box::pin(async move {
-                match fail_with {
-                    Some(message) => Err(VenvError { message }),
-                    None => Ok(VenvOutcome::Installed),
-                }
-            })
-        }
-    }
+    use crate::ports::venv::MockVenv;
 
     // A GitPort that answers what it is told to, so the test controls the
     // outcome without a git binary or a network.
@@ -480,7 +389,7 @@ mod tests {
         sync_project(
             &failing,
             &secrets,
-            &StubVenv::default(),
+            &MockVenv::new(),
             &health,
             "prj-a",
             &project(),
@@ -499,7 +408,7 @@ mod tests {
         sync_project(
             &working,
             &secrets,
-            &StubVenv::default(),
+            &MockVenv::new(),
             &health,
             "prj-a",
             &project(),
@@ -530,7 +439,7 @@ mod tests {
         sync_project(
             &HungGit,
             &secrets,
-            &StubVenv::default(),
+            &MockVenv::new(),
             &health,
             "prj-a",
             &project,
@@ -566,7 +475,7 @@ mod tests {
         sync_project(
             &git,
             &secrets,
-            &StubVenv::default(),
+            &MockVenv::new(),
             &health,
             "prj-a",
             &project,
@@ -617,7 +526,7 @@ mod tests {
         let secrets = MockSecrets::new();
         let health = SyncHealthRegistry::new();
         let git = SlowGit::default();
-        let venv = StubVenv::default();
+        let venv = MockVenv::new();
         let dir = tempfile::tempdir().unwrap();
         let project = project();
 
@@ -698,7 +607,7 @@ mod tests {
         sync_project(
             &git,
             &MockSecrets::new(),
-            &StubVenv::default(),
+            &MockVenv::new(),
             &health,
             "prj-a",
             &project(),
@@ -757,7 +666,7 @@ mod tests {
         let health = SyncHealthRegistry::new();
         let git = SlowMovingGit::default();
         let secrets = MockSecrets::new();
-        let venv = StubVenv::default();
+        let venv = MockVenv::new();
         let dir = tempfile::tempdir().unwrap();
         let project = project();
 
@@ -797,7 +706,7 @@ mod tests {
     async fn a_project_without_python_venv_never_builds_one() {
         let secrets = MockSecrets::new();
         let health = SyncHealthRegistry::new();
-        let venv = StubVenv::default();
+        let venv = MockVenv::new();
 
         sync_project(
             &StubGit { fail_with: None },
@@ -814,7 +723,7 @@ mod tests {
         .expect("git succeeds");
 
         assert_eq!(
-            venv.calls.load(std::sync::atomic::Ordering::SeqCst),
+            venv.calls(),
             0,
             "python_venv defaults to off: no venv work without the opt-in"
         );
@@ -826,10 +735,7 @@ mod tests {
     async fn a_failing_venv_install_fails_the_sync_and_records_it() {
         let secrets = MockSecrets::new();
         let health = SyncHealthRegistry::new();
-        let venv = StubVenv {
-            fail_with: Some("pip could not find torch==999".to_string()),
-            ..Default::default()
-        };
+        let venv = MockVenv::failing("pip could not find torch==999");
         let project: GitProject = serde_saphyr::from_str(
             "git_url: \"https://example.com/repo.git\"\npython_venv: true\n",
         )
@@ -849,7 +755,7 @@ mod tests {
         .await
         .expect_err("the venv step fails");
 
-        assert_eq!(venv.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(venv.calls(), 1);
         let recorded = health.get("prj-a").expect("failure recorded");
         assert!(
             recorded

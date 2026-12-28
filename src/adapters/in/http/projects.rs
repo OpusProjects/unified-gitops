@@ -133,7 +133,7 @@ pub async fn list_projects(
                     .remove(&crate::domain::run::Kind::Script)
                     .unwrap_or_default(),
             },
-            sync_health: state.project_health.get(id).map(Into::into),
+            sync_health: state.project_health.get(id),
             history: state
                 .project_health
                 .history(id)
