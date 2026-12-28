@@ -22,7 +22,7 @@ pub use web_rs::login::{LoginForm, LoginQuery, SessionTtl};
 // checked by the directory, and what it may touch comes from the configured
 // access rules. There is no user table and no password stored here.
 //
-// The form, its challenge, the key path and the session are web-rs's (the
+// The form, its challenge, the key path, signing out and the session are web-rs's (the
 // `web` repository), shared with the sibling service. What is this service's
 // own is the directory: its LDAP block, its throttle, and what its access
 // rules grant, which becomes these Permissions.
@@ -101,22 +101,4 @@ pub async fn login_submit(
         form,
     )
     .await
-}
-
-pub async fn logout(
-    axum::Extension(sessions): axum::Extension<Sessions>,
-    headers: axum::http::HeaderMap,
-    form: Result<Form<LoginQuery>, axum::extract::rejection::FormRejection>,
-) -> Response {
-    let next = form.ok().and_then(|Form(f)| f.next);
-    web_rs::login::logout(&site(), &sessions.0, &headers, next)
-}
-
-// POST /api/v1/session/extend: the session's time starts again, for the page
-// that warns before it ends.
-pub async fn extend(
-    axum::Extension(sessions): axum::Extension<Sessions>,
-    headers: axum::http::HeaderMap,
-) -> Response {
-    web_rs::login::extend(&site(), &sessions.0, &headers)
 }

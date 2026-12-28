@@ -18,6 +18,5 @@ pub mod scripts;
 pub mod session;
 pub mod settings;
 pub mod spec;
-pub mod ui_assets;
 pub mod users;
 pub mod webhooks;
