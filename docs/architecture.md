@@ -24,33 +24,36 @@ middle cannot mix an old item with a new credential.
 ## Shared with unified-api
 
 unified-gitops started as a copy of unified-api 0.34.0 with the inventory removed. Credential resolution,
-LDAP sign-in, API keys, browser sessions, git checkouts, the configuration folder, HTTP requests and webhooks
-come from [libs](https://github.com/OpusProjects/libs), pinned by tag in `Cargo.toml` and re-exported under
-their old module paths:
+LDAP sign-in, API keys, browser sessions, git checkouts and their pulls, the web layer, metrics, the
+environment of scripts, the configuration folder, HTTP requests and webhooks come from
+[libs](https://github.com/OpusProjects/libs), pinned by tag in `Cargo.toml` and re-exported under their old
+module paths:
 
 | Crate             | What it provides                                             | Re-exported here as |
 | ----------------- | ------------------------------------------------------------ | ------------------- |
 | `secrets-rs` | `Credential`, `SecretsPort`, env and Vault adapters, cache, `build_chain` | `domain::credential`, `ports::secrets`, `adapters::out::secrets` |
 | `auth-rs`    | `DirectoryPort`, `LdapDirectory`, `LdapConfig<R>`, the login use case | `ports::directory`, `adapters::out::directory`, `application::login` |
-| `auth-rs` (`http`) | API key registry and middleware, session store, CSRF, form layer | `adapters::in::http::auth`, `adapters::in::http::session` |
+| `auth-rs` (`http`) | API keys: their secrets, roles, registry and middleware; session store, CSRF, form layer | `adapters::in::http::auth`, `adapters::in::http::session`, `domain::api_key` |
 | `git-rs`     | `GitPort`, `CliGit`: clone, pull, commits, export, address redaction | `ports::git`, `adapters::out::git::cli`, `domain::project` |
-| `web-rs`     | `ApiError`, `ErrorBody`, audit events, the web UI serving, route help from the OpenAPI document, the browsable pages, the sign-in form | `http::error`, `http::audit`, `http::ui_assets`, `http::spec`, `http::html`, `http::login` |
+| `projects-rs` | The steps of a pull (credential, lock, time limit), its metrics, sync health and history | `application::projects`, `domain::sync_health` |
+| `web-rs`     | `ApiError`, `ErrorBody`, audit events, the router around the routes (sign-in, the web UI, CORS, body limit, access log), route help from the OpenAPI document, the browsable pages, the sign-in form, what a credential shows | `http::error`, `http::audit`, `http::routes`, `http::spec`, `http::html`, `http::login`, `http::credentials` |
+| `metrics-rs` | The metrics recorder, the request metrics, the process's own, who may read `/metrics` | `http::metrics`, `http::routes` |
+| `connectors-rs` | The environment a script starts with, starting it, Python virtualenvs | `adapters::out::process`, `adapters::out::python`, `ports::venv` |
 | `config-rs`  | The configuration folder: strict YAML, its store, what a reload changed, the configuration API | `domain::yaml`, `http::config`, `ports::config_store`, `adapters::out::config` |
 | `http-rs`    | An HTTP request in YAML: its checks, templates, authentication, signature, retries and transport | `domain::webhook`, `domain::api` |
 | `webhooks-rs` | The webhook in YAML, its messages, the queue and the history of sends | `domain::webhook`, `application::webhooks` |
 | `logs-rs`    | The start of the log: its level, and text or JSON | `main.rs` calls it |
 
 What stays here is this service's own: the load-time checks on a credential (`CredentialRules`) and
-the access rule type (`projects`) with what it grants, `Permissions`, how api_keys.yaml becomes keys
+the access rule type (`projects`) with what it grants, `Permissions`, the fields of api_keys.yaml
 and the session cookie's name. These other parts are still the same code
 as unified-api's, copied, and should stay the same:
 
 | Part               | Where                                                       |
 | ------------------ | ----------------------------------------------------------- |
-| Running scripts    | `adapters/out/process_env.rs`, `python.rs` (scrubbed env, venvs) |
-| Project pulls      | `application/projects.rs` (when to pull, the lock, sync health) |
+| Project pulls      | `application/projects.rs` (what happens around a pull)       |
 | Scheduler basics   | jitter, backoff, panic supervisor, reload generations       |
-| HTTP conventions   | health shapes, metrics recorder, CORS, body limit            |
+| HTTP conventions   | health shapes                                                |
 | Users page         | `http/users.rs` (fields are each service's own scopes)      |
 | Configuration      | strict loading, live reload                                   |
 
