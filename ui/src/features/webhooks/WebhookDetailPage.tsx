@@ -224,17 +224,23 @@ const historyColumns: ListColumn<Delivery>[] = [
   {
     key: "event",
     label: "Event",
+    sort: (d) => sentEvent(d.event),
+    filter: "choice",
     render: (d) => sentEvent(d.event),
   },
   {
     key: "when",
     label: "When",
+    sort: (d) => d.at,
+    time: true,
     render: (d) => <LiveAge since={d.at} />,
   },
   {
     // A project's event names the project; a test, none.
     key: "about",
     label: "About",
+    sort: (d) => d.project,
+    filter: "text",
     render: (d) =>
       d.project ? (
         <Link
@@ -250,18 +256,24 @@ const historyColumns: ListColumn<Delivery>[] = [
   {
     key: "answer",
     label: "Answer",
+    sort: answer,
+    filter: "choice",
     render: answer,
   },
   {
     // "OK" when the receiver took it; why not, when it did not.
     key: "message",
     label: "Message",
+    sort: (d) => (d.ok ? "OK" : (d.error ?? "Failed")),
+    filter: "text",
     title: (d) => d.error ?? undefined,
     render: (d) => (d.ok ? "OK" : (d.error ?? "Failed")),
   },
   {
     key: "result",
     label: "Result",
+    sort: (d) => (d.ok ? SEND_LABELS.fresh : SEND_LABELS.failing),
+    filter: "choice",
     role: "state",
     render: (d) => (
       <HealthPill state={d.ok ? "fresh" : "failing"} labels={SEND_LABELS} />

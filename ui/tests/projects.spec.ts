@@ -194,3 +194,25 @@ test("a project's page lists its last pulls", async ({ page }) => {
   await expect(rows.nth(1)).toContainText("could not resolve host");
   await expect(rows.nth(1)).toContainText("Failed");
 });
+
+test("a project's APIs are found by name and by state", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/projects/prj-infra");
+  const apis = page.locator("section", {
+    has: page.getByRole("heading", { name: /^APIs/ }),
+  });
+  const rows = apis.locator("tbody tr");
+  const open = (name: string) =>
+    apis.getByRole("columnheader", { name }).getByRole("button").click();
+  await expect(rows.filter({ hasText: "Portainer users" })).toHaveCount(1);
+  // By the name under the description too.
+  await open("API");
+  await page.getByLabel("API contains").fill("users");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Portainer users");
+  await page.getByRole("button", { name: "Clear this filter" }).click();
+  await open("State");
+  await page.getByRole("checkbox", { name: "Failing" }).check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("groups");
+});

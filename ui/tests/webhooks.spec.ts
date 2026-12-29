@@ -192,3 +192,32 @@ test("a restricted key has no webhooks section", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: "Webhooks" })).toHaveCount(0);
 });
+
+test("a webhook's sends are ordered and filtered from their headers", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto("/webhooks/wh-commits");
+  const history = page.locator("section", {
+    has: page.getByRole("heading", { name: /^History/ }),
+  });
+  const rows = history.locator("tbody tr");
+  const open = (name: string) =>
+    history.getByRole("columnheader", { name }).getByRole("button").click();
+  await expect(rows.nth(0)).toContainText("Commit pulled");
+  await open("When");
+  await page.getByRole("button", { name: "Oldest first" }).click();
+  await expect(rows.nth(0)).toContainText("Pull failed");
+
+  await open("Result");
+  await page.getByRole("checkbox", { name: "Sent" }).check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Commit pulled");
+  await page.keyboard.press("Escape");
+  await open("Message");
+  await page.getByLabel("Message contains").fill("could not");
+  await expect(rows).toHaveText("No row matches the filters.");
+  await page.keyboard.press("Escape");
+  await history.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows).toHaveCount(2);
+});

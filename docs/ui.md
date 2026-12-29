@@ -41,6 +41,12 @@ down, and **Stay signed in** starts the hour again, up to 12 hours after the sig
 The session cookie is `ugitops_session`, so signing in to unified-gitops and unified-api on the same
 host (different ports) keeps two separate sessions.
 
+## Ordering and filtering a table
+
+Click a column's name to order the table by it, either way, or to filter it: by a text, or by ticking
+the values you want. Filters of several columns add up, and **Clear filters** under the table takes
+them all off.
+
 ## Working on the UI
 
 Its code is in `ui/`, beside the API it shows. [CONTRIBUTING.md](../CONTRIBUTING.md#working-on-the-web-ui)

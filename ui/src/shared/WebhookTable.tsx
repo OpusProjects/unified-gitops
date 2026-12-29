@@ -15,6 +15,7 @@ import {
   webhookLabels,
   webhookState,
 } from "../features/webhooks/model";
+import { healthWord } from "./healthWord";
 
 type Webhook = Schemas["WebhookSummary"];
 
@@ -36,6 +37,10 @@ export function WebhookTable({
     {
       key: "name",
       label: "Webhook",
+      sort: (n) => n.description ?? n.name,
+      filter: "text",
+      // The name under the description too.
+      filterBy: (n) => `${n.description ?? ""} ${n.name}`,
       role: "name",
       title: (n) => n.name,
       render: (n) => (
@@ -56,12 +61,16 @@ export function WebhookTable({
     {
       key: "destination",
       label: "Sends to",
+      sort: (n) => hostOf(n.destination),
+      filter: "text",
       title: (n) => n.destination,
       render: (n) => hostOf(n.destination),
     },
     {
       key: "last",
       label: "Last send",
+      sort: (n) => n.last?.at,
+      time: true,
       render: (n) =>
         n.last ? (
           <>
@@ -74,6 +83,8 @@ export function WebhookTable({
     {
       key: "state",
       label: "State",
+      sort: (n) => healthWord(webhookState(n), webhookLabels(n)),
+      filter: "choice",
       role: "state",
       render: (n) => (
         <HealthPill state={webhookState(n)} labels={webhookLabels(n)} />

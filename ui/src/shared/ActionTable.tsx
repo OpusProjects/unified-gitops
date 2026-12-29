@@ -11,6 +11,7 @@ import { HealthPill } from "@opusprojects/console";
 import type { Schemas } from "../api/client";
 import { useApis, useScripts } from "../api/queries";
 import { fileText } from "../features/scripts/model";
+import { healthWord } from "./healthWord";
 import {
   actionLabels,
   actionState,
@@ -48,6 +49,10 @@ export function ActionTable({
     {
       key: "name",
       label: kind === "api" ? "API" : "Script",
+      sort: (r) => r.item?.description ?? r.name,
+      filter: "text",
+      // The name under the description too.
+      filterBy: (r) => `${r.item?.description ?? ""} ${r.name}`,
       role: "name",
       title: (r) => r.name,
       render: (r) => (
@@ -68,6 +73,8 @@ export function ActionTable({
     {
       key: "what",
       label: kind === "api" ? "Calls" : "Runs",
+      sort: (r) => r.item && what(r.item),
+      filter: "text",
       title: (r) => (r.item ? what(r.item) : undefined),
       render: (r) =>
         r.item ? <code className={common.mono}>{what(r.item)}</code> : none,
@@ -75,6 +82,8 @@ export function ActionTable({
     {
       key: "last",
       label: "Last run",
+      sort: (r) => r.item?.last?.started_at,
+      time: true,
       render: (r) =>
         r.item?.last ? (
           <>
@@ -89,6 +98,9 @@ export function ActionTable({
     {
       key: "state",
       label: "State",
+      sort: (r) =>
+        r.item && healthWord(actionState(r.item), actionLabels(r.item)),
+      filter: "choice",
       role: "state",
       render: (r) =>
         r.item ? (

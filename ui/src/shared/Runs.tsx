@@ -31,6 +31,7 @@ import {
   type Run,
   type Step,
 } from "./runs";
+import { healthWord } from "./healthWord";
 import styles from "./Runs.module.css";
 
 // Run now and Dry run, beside an item's title. Each hands the run it got
@@ -318,20 +319,32 @@ export function RunHistory({
 }) {
   const [open, setOpen] = useState<Run | null>(null);
   const columns: ListColumn<Run>[] = [
-    { key: "trigger", label: "Started by", render: triggerText },
+    {
+      key: "trigger",
+      label: "Started by",
+      sort: triggerText,
+      filter: "choice",
+      render: triggerText,
+    },
     {
       key: "when",
       label: "When",
+      sort: (r) => r.started_at,
+      time: true,
       render: (r) => <LiveAge since={r.started_at} />,
     },
     {
       key: "by",
       label: "Who",
+      sort: (r) => r.by,
+      filter: "choice",
       render: (r) => r.by ?? <ListSoft>–</ListSoft>,
     },
     {
       key: "commit",
       label: "Commit",
+      sort: (r) => r.revision,
+      filter: "text",
       render: (r) => (
         <code className={common.mono} title={r.revision ?? undefined}>
           {shortRevision(r.revision)}
@@ -341,12 +354,15 @@ export function RunHistory({
     {
       key: "steps",
       label: "Steps",
+      sort: (r) => r.error ?? stepsText(r),
+      filter: "text",
       title: (r) => r.error ?? undefined,
       render: (r) => r.error ?? stepsText(r),
     },
     {
       key: "took",
       label: "Took",
+      sort: (r) => r.duration_ms,
       numeric: true,
       render: (r) => formatDuration(r.duration_ms / 1000),
     },
@@ -362,6 +378,8 @@ export function RunHistory({
     {
       key: "result",
       label: "Result",
+      sort: (r) => healthWord(runState(r), r.dry_run ? DRY_LABELS : RUN_LABELS),
+      filter: "choice",
       role: "state",
       render: (r) => (
         <HealthPill
