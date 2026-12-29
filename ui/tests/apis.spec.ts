@@ -89,7 +89,7 @@ test("an API's page shows its settings and its runs with their steps", async ({
 
   // Each run's steps: file, action, method, URL, status, changed fields.
   await rows.nth(0).getByRole("button", { name: "View steps" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "users:" });
   const steps = dialog.locator("tbody tr");
   await expect(steps).toHaveCount(2);
   await expect(steps.nth(0)).toContainText("users/jane.json");
@@ -101,6 +101,13 @@ test("an API's page shows its settings and its runs with their steps", async ({
   await expect(steps.nth(0)).toContainText("HTTP 200");
   await expect(steps.nth(0)).toContainText("role");
   await expect(steps.nth(1)).toContainText("skip");
+  // The menu of a header closes alone, and the dialog with the next Escape.
+  await dialog.getByRole("button", { name: "Action" }).click();
+  await page.getByRole("checkbox", { name: "skip" }).check();
+  await expect(steps).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: "skip" })).toBeHidden();
+  await expect(steps).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });

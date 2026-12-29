@@ -151,6 +151,8 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
     {
       key: "file",
       label: "File",
+      sort: fileOf,
+      filter: "text",
       role: "name",
       title: fileOf,
       render: (s) =>
@@ -160,14 +162,28 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
           <ListSoft>Every file</ListSoft>
         ),
     },
-    { key: "action", label: "Action", render: (s) => s.action },
+    {
+      key: "action",
+      label: "Action",
+      sort: (s) => s.action,
+      filter: "choice",
+      render: (s) => s.action,
+    },
   ];
   if (kind === "api")
     columns.push(
-      { key: "method", label: "Method", render: (s) => s.method ?? none },
+      {
+        key: "method",
+        label: "Method",
+        sort: (s) => s.method,
+        filter: "choice",
+        render: (s) => s.method ?? none,
+      },
       {
         key: "url",
         label: "URL",
+        sort: (s) => s.url,
+        filter: "text",
         title: (s) => s.url ?? undefined,
         render: (s) =>
           s.url ? <code className={common.mono}>{s.url}</code> : none,
@@ -175,6 +191,9 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
       {
         key: "status",
         label: "Status",
+        sort: (s) => s.status,
+        filter: "choice",
+        filterBy: (s) => (s.status != null ? `HTTP ${s.status}` : "No answer"),
         render: (s) =>
           s.status != null ? (
             `HTTP ${s.status}`
@@ -185,6 +204,8 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
       {
         key: "changed",
         label: "Changed fields",
+        sort: (s) => s.changed_fields.join(", "),
+        filter: "text",
         render: (s) =>
           s.changed_fields.length > 0 ? (
             <ValueList values={s.changed_fields} mono />
@@ -197,6 +218,7 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
     columns.push({
       key: "exit",
       label: "Exit code",
+      sort: (s) => s.exit_code,
       numeric: true,
       render: (s) => (s.exit_code != null ? String(s.exit_code) : none),
     });
@@ -204,18 +226,23 @@ function StepTable({ steps, kind }: { steps: Step[]; kind: Kind }) {
     {
       key: "attempts",
       label: "Attempts",
+      sort: (s) => s.attempts,
       numeric: true,
       render: (s) => String(s.attempts),
     },
     {
       key: "error",
       label: "Error",
+      sort: (s) => s.error,
+      filter: "text",
       title: (s) => s.error ?? undefined,
       render: (s) => s.error ?? none,
     },
     {
       key: "result",
       label: "Result",
+      sort: (s) => (s.ok ? STEP_LABELS.fresh : STEP_LABELS.failing),
+      filter: "choice",
       role: "state",
       render: (s) => (
         <HealthPill state={s.ok ? "fresh" : "failing"} labels={STEP_LABELS} />
