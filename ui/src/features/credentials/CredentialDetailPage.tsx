@@ -18,6 +18,7 @@ import {
 } from "@opusprojects/console";
 import type { Schemas } from "../../api/client";
 import { useCredentials } from "../../api/queries";
+import { healthWord } from "../../shared/healthWord";
 import { ICONS } from "../../sections";
 import { ActionTable } from "../../shared/ActionTable";
 import { WebhookTable } from "../../shared/WebhookTable";
@@ -176,6 +177,10 @@ function ReaderTable({ names }: { names: string[] }) {
     {
       key: "name",
       label: "Credential",
+      sort: (r) => r.credential?.description ?? r.name,
+      filter: "text",
+      // The name under the description too.
+      filterBy: (r) => `${r.credential?.description ?? ""} ${r.name}`,
       role: "name",
       title: (r) => r.name,
       render: (r) => (
@@ -196,6 +201,8 @@ function ReaderTable({ names }: { names: string[] }) {
     {
       key: "path",
       label: "Vault path",
+      sort: (r) => r.credential?.vault_path,
+      filter: "text",
       title: (r) => r.credential?.vault_path ?? "",
       render: (r) =>
         r.credential?.vault_path ? (
@@ -207,6 +214,10 @@ function ReaderTable({ names }: { names: string[] }) {
     {
       key: "state",
       label: "State",
+      sort: (r) =>
+        r.credential &&
+        healthWord(credentialState(r.credential), CREDENTIAL_LABELS),
+      filter: "choice",
       role: "state",
       render: (r) =>
         r.credential ? (

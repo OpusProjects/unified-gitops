@@ -9,6 +9,7 @@ import {
 import { HealthPill, PROJECT_LABELS, taskHealth } from "@opusprojects/console";
 import type { Schemas } from "../api/client";
 import { useProjects } from "../api/queries";
+import { healthWord } from "./healthWord";
 
 // A set of projects by name, each with its last pull and its state, and a
 // link to its page: a credential's (it pulls with it), a webhook's (it hears
@@ -31,6 +32,10 @@ export function ProjectTable({
     {
       key: "name",
       label: "Project",
+      sort: (r) => r.project?.description ?? r.name,
+      filter: "text",
+      // The name under the description too.
+      filterBy: (r) => `${r.project?.description ?? ""} ${r.name}`,
       role: "name",
       title: (r) => r.name,
       render: (r) => (
@@ -51,6 +56,12 @@ export function ProjectTable({
     {
       key: "pulled",
       label: "Last pull",
+      // An age: the greater, the older.
+      sort: (r) => {
+        const age = r.project?.sync_health?.last_success_age_seconds;
+        return age != null ? -age : null;
+      },
+      time: true,
       render: (r) =>
         r.project ? (
           <LiveAge
@@ -64,6 +75,10 @@ export function ProjectTable({
     {
       key: "status",
       label: "Status",
+      sort: (r) =>
+        r.project &&
+        healthWord(taskHealth(r.project.sync_health), PROJECT_LABELS),
+      filter: "choice",
       role: "state",
       render: (r) =>
         r.project ? (
