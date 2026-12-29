@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.7.0](https://github.com/OpusProjects/unified-gitops/compare/v0.6.1...v0.7.0) (2026-12-29)
+
+
+### Added
+
+* order and filter every history from its headers ([#105](https://github.com/OpusProjects/unified-gitops/issues/105)) ([d80a681](https://github.com/OpusProjects/unified-gitops/commit/d80a6815a575f9ca1569979c75b1d914816aa174))
+* order and filter the tables from their headers ([#104](https://github.com/OpusProjects/unified-gitops/issues/104)) ([93d2f83](https://github.com/OpusProjects/unified-gitops/commit/93d2f83ec8347bf8f805c08e9426d9606b56ae0a))
+
+
+### Fixed
+
+* keep the deploy examples on the current release ([#97](https://github.com/OpusProjects/unified-gitops/issues/97)) ([cba6a97](https://github.com/OpusProjects/unified-gitops/commit/cba6a975a5011d58d083ce16d01695fd78a0390e))
+* make the Kubernetes example start and harden the deploy examples ([#99](https://github.com/OpusProjects/unified-gitops/issues/99)) ([bb1aaba](https://github.com/OpusProjects/unified-gitops/commit/bb1aaba0d95d3ef080879c49e8d9b244b354ff75))
+
 ## [0.6.1](https://github.com/OpusProjects/unified-gitops/compare/v0.6.0...v0.6.1) (2026-12-28)
 
 
