@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.8.0](https://github.com/OpusProjects/unified-gitops/compare/v0.7.0...v0.8.0) (2026-12-30)
+
+
+### Added
+
+* say which field of a cron schedule is wrong ([#106](https://github.com/OpusProjects/unified-gitops/issues/106)) ([39d16b3](https://github.com/OpusProjects/unified-gitops/commit/39d16b362f74bd4e432c998d7260530193fec387))
+
 ## [0.7.0](https://github.com/OpusProjects/unified-gitops/compare/v0.6.1...v0.7.0) (2026-12-29)
 
 
