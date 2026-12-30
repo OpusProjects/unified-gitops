@@ -27,27 +27,26 @@ serde-saphyr = "3"       # pure-Rust YAML (no unsafe-libyaml): reads config and 
 # the web UI, route help from the OpenAPI document), the configuration folder
 # with its API, the HTTP requests written in YAML, the queue of the
 # webhooks, the start of the log, the pulls of the projects with their health,
-# the metrics page, and what a script sees when it starts. See its
-# docs/development.md for building against a local checkout.
-secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
-connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.8.0" }
+# the metrics page, the cron schedules, and what a script sees when it
+# starts. See its docs/development.md for building against a local checkout.
+secrets-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+auth-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+git-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+web-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+config-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+http-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+webhooks-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+logs-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+projects-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+metrics-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+cron-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
+connectors-rs = { git = "https://github.com/OpusProjects/libs", tag = "v0.9.0" }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 utoipa = { version = "6", features = ["axum_extras"] }
-# jiff, not croner's default chrono: chrono is flagged unmaintained
-# (RUSTSEC-2026-0543). jiff 1.0 is the line croner and web-rs use, so the
-# build carries one; "std" for the clock, and no time zone database, since
-# schedules run and timestamps print in UTC.
-croner = { version = "5.0.1", default-features = false, features = ["jiff"] }
+# The timestamps of what the service writes. The version that cron-rs and web-rs
+# use, so the build carries one; "std" for the clock, and no time zone database,
+# since they print in UTC.
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 # kill(-pgid): a script's timeout stops its whole process group, not only
 # the script (a wrapper's children would outlive it), with SIGTERM first

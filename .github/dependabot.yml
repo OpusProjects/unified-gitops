@@ -32,6 +32,7 @@ updates:
       - dependency-name: "connectors-rs"
       - dependency-name: "projects-rs"
       - dependency-name: "metrics-rs"
+      - dependency-name: "cron-rs"
     # One PR per crate bump, same reasoning as above
     commit-message:
       prefix: "build"
