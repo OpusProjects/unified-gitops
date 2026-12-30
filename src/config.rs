@@ -313,10 +313,8 @@ impl AppConfig {
                 ));
             }
             if let Some(expression) = &project.schedule {
-                if let Err(e) = crate::adapters::r#in::scheduler::parse_cron(expression) {
-                    errors.push(format!(
-                        "Project '{id}' has an invalid cron schedule '{expression}': {e}"
-                    ));
+                if let Err(e) = cron_rs::Cron::parse(expression) {
+                    errors.push(format!("Project '{id}' has an invalid cron schedule: {e}"));
                 }
                 if project.sync_interval_seconds.is_some_and(|secs| secs > 0) {
                     errors.push(format!(
@@ -376,7 +374,7 @@ impl AppConfig {
         // credentials they call with.
         for (id, api) in &self.apis {
             errors.extend(api.errors(id, |expression| {
-                crate::adapters::r#in::scheduler::parse_cron(expression).map(|_| ())
+                cron_rs::Cron::parse(expression).map(|_| ())
             }));
             if !self.projects.contains_key(&api.project) {
                 errors.push(format!(
@@ -397,7 +395,7 @@ impl AppConfig {
         // their file is in, and the credential they are given.
         for (id, script) in &self.scripts {
             errors.extend(script.errors(id, |expression| {
-                crate::adapters::r#in::scheduler::parse_cron(expression).map(|_| ())
+                cron_rs::Cron::parse(expression).map(|_| ())
             }));
             for project in [Some(&script.project), script.script.project.as_ref()]
                 .into_iter()
@@ -830,7 +828,7 @@ mod tests {
         for expected in [
             "API 'a' references unknown project 'nope'",
             "API 'a' references unknown credential 'cred-x'",
-            "API 'a': trigger.schedule 'every day' is not a cron schedule",
+            "API 'a': trigger.schedule: 'every day' is not a cron expression: it has 2 fields",
         ] {
             assert!(err.contains(expected), "missing {expected:?} in {err}");
         }

@@ -124,7 +124,7 @@ impl Trigger {
         self.on.contains(&on)
     }
 
-    // `parse_cron` checks a schedule's syntax; it is the scheduler's.
+    // `parse_cron` checks a schedule's syntax, and its error names it.
     pub fn errors(&self, parse_cron: impl Fn(&str) -> Result<(), String>) -> Vec<String> {
         let mut errors = self.filter().errors("trigger");
         if self.on.is_empty() {
@@ -136,9 +136,7 @@ impl Trigger {
         match (&self.schedule, self.fires_on(On::Schedule)) {
             (Some(expression), true) => {
                 if let Err(e) = parse_cron(expression) {
-                    errors.push(format!(
-                        "trigger.schedule '{expression}' is not a cron schedule: {e}"
-                    ));
+                    errors.push(format!("trigger.schedule: {e}"));
                 }
             }
             (None, true) => {
@@ -250,7 +248,7 @@ mod tests {
         )
         .unwrap();
         let e = t.errors(|_| Err("bad".to_string())).join("\n");
-        assert!(e.contains("not a cron schedule: bad"), "{e}");
+        assert!(e.contains("trigger.schedule: bad"), "{e}");
         assert!(e.contains("debounce_seconds"), "{e}");
         let t: Trigger = serde_saphyr::from_str("on: [schedule]\n").unwrap();
         assert!(

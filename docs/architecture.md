@@ -38,6 +38,7 @@ module paths:
 | `projects-rs` | The steps of a pull (credential, lock, time limit), its metrics, sync health and history | `application::projects`, `domain::sync_health` |
 | `web-rs`     | `ApiError`, `ErrorBody`, audit events, the router around the routes (sign-in, the web UI, CORS, body limit, access log), route help from the OpenAPI document, the browsable pages, the sign-in form, what a credential shows | `http::error`, `http::audit`, `http::routes`, `http::spec`, `http::html`, `http::login`, `http::credentials` |
 | `metrics-rs` | The metrics recorder, the request metrics, the process's own, who may read `/metrics` | `http::metrics`, `http::routes` |
+| `cron-rs`    | Cron expressions, checked when the configuration loads, and their next times | the scheduler and the checks of `config` call it |
 | `connectors-rs` | The environment a script starts with, starting it, Python virtualenvs | `adapters::out::process`, `adapters::out::python`, `ports::venv` |
 | `config-rs`  | The configuration folder: strict YAML, its store, what a reload changed, the configuration API | `domain::yaml`, `http::config`, `ports::config_store`, `adapters::out::config` |
 | `http-rs`    | An HTTP request in YAML: its checks, templates, authentication, signature, retries and transport | `domain::webhook`, `domain::api` |
